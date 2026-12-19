@@ -1,0 +1,20 @@
+default:
+  gherkin:
+    filters:
+      # Scenarios tagged @gap describe behaviour the ledger does not have yet. They are
+      # expected to fail, so the default run leaves them out; `composer test:gaps` runs them.
+      tags: '~@gap'
+  suites:
+    ledger:
+      paths:
+        - '%paths.base%/features'
+      contexts:
+        - FeatureContext
+        - LedgerContext
+  formatters:
+    progress: true
+
+gaps:
+  gherkin:
+    filters:
+      tags: '@gap'

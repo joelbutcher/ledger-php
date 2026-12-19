@@ -1,0 +1,397 @@
+<?php
+
+declare(strict_types=1);
+
+namespace JoelButcher\Ledger\Core;
+
+use InvalidArgumentException;
+use JoelButcher\Ledger\Contracts\Transaction;
+use JoelButcher\Ledger\Contracts\TransactionCodec;
+use JoelButcher\Ledger\Contracts\TransactionType;
+use JoelButcher\Ledger\Contracts\TransactionTypePackage;
+use JoelButcher\Ledger\Contracts\UnsupportedTransactionType;
+use Psl\Iter;
+use Psl\Regex;
+use Psl\Str;
+use Psl\Type;
+
+/**
+ * The registry the ledger records against and replay reads through: which
+ * {@see TransactionType} each wire name means, which {@see TransactionCodec}
+ * stores its facts, and which names are retired.
+ *
+ * The ledger ships no types. Packages register theirs with
+ * {@see registerPackage()}, and applications register theirs with
+ * {@see registerApplication()}, once, at boot, before anything records or
+ * replays a fact of those types.
+ *
+ * A wire name is written into stored events forever, so every way of getting the
+ * mapping wrong fails when it is registered rather than surfacing as an
+ * unreadable stream months later:
+ *
+ * 1. every name is lower_snake_case (`/^[a-z]+(_[a-z]+)*\z/`);
+ * 2. package names never start with {@see APPLICATION_PREFIX}, and application
+ *    names always do, so the two can never collide;
+ * 3. no one may register a name any package has retired;
+ * 4. one class maps to one name, and one name to one class.
+ *
+ * Registration only adds. Registering the same class under the same name again,
+ * or the same package again, changes nothing, so a boot that runs twice is
+ * harmless and a name that could be read back once in a process can always be
+ * read back as the same type.
+ *
+ * It guards the write side as well as the read side: {@see assertRecordable()}
+ * confirms a fact would replay as itself, and that its codec can store it,
+ * before anything is recorded.
+ *
+ * EventSauce rebuilds events through a static `fromPayload()`, so the registry
+ * replay reads through has to be reachable from there: that is
+ * {@see global()}. Tests that need isolation build their own with
+ * {@see empty()} and the `with…()` methods, which never touch it.
+ */
+final class TransactionTypeRegistry
+{
+    /**
+     * The prefix every application wire name starts with, and no package wire
+     * name may.
+     */
+    public const string APPLICATION_PREFIX = 'x_';
+
+    /** Who {@see ownerOf()} reports for a name registered through {@see withApplication()}. */
+    private const string APPLICATION_OWNER = 'application';
+
+    /**
+     * Anchored with `\z`, not `$`: in PCRE `$` also matches before a final
+     * newline, so `"fee\n"` would pass and become a permanent identifier that
+     * never equals `fee`.
+     */
+    private const string NAME_PATTERN = '/^[a-z]+(_[a-z]+)*\z/';
+
+    private static ?self $global = null;
+
+    /**
+     * @param array<non-empty-string, TransactionType>  $types   wire name => type
+     * @param array<non-empty-string, TransactionCodec> $codecs  wire name => codec
+     * @param array<non-empty-string, non-empty-string> $owners  wire name => who registered or retired it
+     * @param array<non-empty-string, non-empty-string> $retired wire name => the package that retired it
+     */
+    private function __construct(
+        private readonly array $types,
+        private readonly array $codecs,
+        private readonly array $owners,
+        private readonly array $retired,
+    ) {}
+
+    /**
+     * The process-wide registry: empty until something registers into it.
+     */
+    public static function global(): self
+    {
+        return self::$global ??= self::empty();
+    }
+
+    /**
+     * Add a package's types, codec and retired names to {@see global()}.
+     *
+     * @throws InvalidArgumentException when the package cannot be added (see {@see withPackage()}) (programmer error)
+     */
+    public static function registerPackage(TransactionTypePackage $package): void
+    {
+        self::$global = self::global()->withPackage($package);
+    }
+
+    /**
+     * Add your application's own types to {@see global()}, stored by `$codec`.
+     *
+     * @throws InvalidArgumentException when a type cannot be added (see {@see withApplication()}) (programmer error)
+     */
+    public static function registerApplication(TransactionCodec $codec, TransactionType ...$types): void
+    {
+        self::$global = self::global()->withApplication($codec, ...$types);
+    }
+
+    /**
+     * A registry holding nothing, for tests that must not share {@see global()}.
+     */
+    public static function empty(): self
+    {
+        return new self([], [], [], []);
+    }
+
+    /**
+     * A registry holding this one's names plus the package's.
+     *
+     * @throws InvalidArgumentException on a malformed name, a name starting with {@see APPLICATION_PREFIX}, a
+     *     retired name, a name registered to another class, a class registered under another name, or a retired
+     *     name that is already registered (programmer error)
+     */
+    public function withPackage(TransactionTypePackage $package): self
+    {
+        return $this->adding($package->name(), $package->codec(), $package->types(), $package->retired(), false);
+    }
+
+    /**
+     * A registry holding this one's names plus these application types, each
+     * stored by `$codec`. Every wire name must start with
+     * {@see APPLICATION_PREFIX}.
+     *
+     * @throws InvalidArgumentException on a malformed name, a name without the prefix, a retired name, a name
+     *     registered to another class or a class registered under another name (programmer error)
+     */
+    public function withApplication(TransactionCodec $codec, TransactionType ...$types): self
+    {
+        return $this->adding(self::APPLICATION_OWNER, $codec, $types, [], true);
+    }
+
+    /**
+     * The type a stored wire name means.
+     *
+     * @throws UnsupportedTransactionType when the name is retired, or nothing registers it (programmer error)
+     */
+    public function named(string $wireName): TransactionType
+    {
+        if (Iter\contains_key($this->retired, $wireName)) {
+            throw UnsupportedTransactionType::retiredWireName($wireName);
+        }
+
+        return $this->types[$wireName] ?? throw UnsupportedTransactionType::unknownWireName($wireName);
+    }
+
+    /**
+     * The wire name to record a fact of this type under, returned only once the
+     * registry confirms that {@see named()} resolves it back to this type's class.
+     *
+     * Encoding must ask this rather than read {@see TransactionType::wireName()}
+     * directly: the round trip is only safe if the write is checked against the
+     * same registry the read uses.
+     *
+     * @return non-empty-string
+     *
+     * @throws UnsupportedTransactionType when the name is unregistered or registered to another type (programmer error)
+     */
+    public function wireNameOf(TransactionType $type): string
+    {
+        $wireName = $type->wireName();
+        $registered = $this->types[$wireName] ?? throw UnsupportedTransactionType::unregisteredType(
+            $type::class,
+            $wireName,
+        );
+
+        if ($registered::class !== $type::class) {
+            throw UnsupportedTransactionType::wireNameClaimedByAnotherType($type::class, $wireName, $registered::class);
+        }
+
+        return $wireName;
+    }
+
+    /**
+     * Who holds a wire name: the name of the package that registered or retired
+     * it, `application` for a name registered through
+     * {@see registerApplication()}, or null when nothing holds it.
+     */
+    public function ownerOf(string $wireName): ?string
+    {
+        return $this->owners[$wireName] ?? null;
+    }
+
+    /**
+     * Confirms the fact can be recorded and read back: its type replays as itself,
+     * the codec registered for its wire name supports it, and the payload that
+     * codec writes carries the wire name as its `type`.
+     *
+     * The ledger calls this before it records anything, so a refused fact leaves
+     * nothing recorded. It runs the whole {@see encode()} and discards the result:
+     * the same encode runs again when the fact is serialized, but by then the
+     * aggregate has already recorded it, and a refusal there would leave a root
+     * whose state and version moved for a fact that can never be saved.
+     *
+     * @throws UnsupportedTransactionType when the type is unregistered or registered to another class, the codec
+     *     does not support the fact, or the codec writes a `type` other than the wire name (programmer error)
+     */
+    public function assertRecordable(Transaction $transaction): void
+    {
+        $this->encode($transaction);
+    }
+
+    /**
+     * The fact's complete stored payload, as its codec writes it.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws UnsupportedTransactionType when the fact is not recordable (see {@see assertRecordable()}), or the
+     *     codec writes a `type` other than the wire name (programmer error)
+     */
+    public function encode(Transaction $transaction): array
+    {
+        $wireName = $this->wireNameOf($transaction->type());
+        $codec = $this->codecFor($transaction);
+        $payload = $codec->encode($transaction, $wireName);
+
+        if (($payload['type'] ?? null) !== $wireName) {
+            throw UnsupportedTransactionType::codecRefuses(
+                $codec::class,
+                $wireName,
+                'it wrote a payload whose "type" is not that wire name, so the fact would not replay as itself',
+            );
+        }
+
+        return $payload;
+    }
+
+    /**
+     * Rebuild a fact from its stored payload: resolve its `type` with
+     * {@see named()}, then hand the payload to that name's codec.
+     *
+     * @throws UnsupportedTransactionType when the stored name is retired or unknown (programmer error)
+     */
+    public function decode(mixed $payload): Transaction
+    {
+        $data = Type\dict(Type\array_key(), Type\mixed())->coerce($payload);
+        $wireName = Type\non_empty_string()->coerce($data['type'] ?? null);
+        $type = $this->named($wireName);
+
+        return $this->codecs[$wireName]->decode($data, $type);
+    }
+
+    /**
+     * @throws UnsupportedTransactionType
+     */
+    private function codecFor(Transaction $transaction): TransactionCodec
+    {
+        $wireName = $this->wireNameOf($transaction->type());
+        $codec = $this->codecs[$wireName];
+
+        if (!$codec->supports($transaction)) {
+            throw UnsupportedTransactionType::codecRefuses(
+                $codec::class,
+                $wireName,
+                'it does not support ' . $transaction::class,
+            );
+        }
+
+        return $codec;
+    }
+
+    /**
+     * @param non-empty-string       $owner
+     * @param array<TransactionType> $types
+     * @param list<non-empty-string> $retiring
+     *
+     * @throws InvalidArgumentException
+     */
+    private function adding(
+        string $owner,
+        TransactionCodec $codec,
+        array $types,
+        array $retiring,
+        bool $application,
+    ): self {
+        $byName = $this->types;
+        $codecs = $this->codecs;
+        $owners = $this->owners;
+        $retired = $this->retired;
+
+        foreach ($retiring as $name) {
+            if (!Regex\matches($name, self::NAME_PATTERN)) {
+                throw new InvalidArgumentException(
+                    "Retired wire name \"{$name}\" declared by {$owner} must be a lower_snake_case name.",
+                );
+            }
+
+            // A package never owned an application name, so retiring one would only
+            // take it away from every application.
+            if (Str\starts_with($name, self::APPLICATION_PREFIX)) {
+                throw new InvalidArgumentException(
+                    "Retired wire name \"{$name}\" declared by {$owner} must not start with \""
+                    . self::APPLICATION_PREFIX
+                    . '": that prefix belongs to applications, so no package can retire it.',
+                );
+            }
+
+            $holder = $byName[$name] ?? null;
+
+            if ($holder !== null) {
+                throw new InvalidArgumentException(
+                    "{$owner} retires the wire name \"{$name}\", but it is registered to "
+                    . $holder::class
+                    . " by {$owners[$name]}.",
+                );
+            }
+
+            $retired[$name] ??= $owner;
+            $owners[$name] ??= $owner;
+        }
+
+        $listed = [];
+
+        foreach ($types as $type) {
+            $name = $type->wireName();
+            $class = $type::class;
+
+            if (!Regex\matches($name, self::NAME_PATTERN)) {
+                throw new InvalidArgumentException(
+                    "Transaction type wire name \"{$name}\" for {$class} must be a lower_snake_case name.",
+                );
+            }
+
+            if ($application !== Str\starts_with($name, self::APPLICATION_PREFIX)) {
+                throw new InvalidArgumentException(
+                    $application
+                        ? "Transaction type wire name \"{$name}\" for {$class} must start with \""
+                        . self::APPLICATION_PREFIX
+                        . '": that prefix is what keeps application names apart from package names.'
+                        : "Transaction type wire name \"{$name}\" for {$class} must not start with \""
+                        . self::APPLICATION_PREFIX
+                        . "\": that prefix is reserved for applications, so {$owner} must choose another.",
+                );
+            }
+
+            if (Iter\contains_key($retired, $name)) {
+                throw new InvalidArgumentException(
+                    "Transaction type wire name \"{$name}\" for {$class} is retired by {$retired[$name]} and can "
+                    . 'never be registered again.',
+                );
+            }
+
+            $registered = $byName[$name] ?? null;
+
+            if ($registered !== null && $registered::class === $class) {
+                // Listing a type twice in one registration is a mistake in that list,
+                // even though registering it again in a later call is harmless.
+                if (Iter\contains($listed, $name)) {
+                    throw new InvalidArgumentException(
+                        "Transaction type {$class} is listed more than once in the registration by {$owner}.",
+                    );
+                }
+
+                $listed[] = $name;
+
+                continue;
+            }
+
+            if ($registered !== null) {
+                throw new InvalidArgumentException(
+                    "Transaction type wire name \"{$name}\" is claimed by both "
+                    . $registered::class
+                    . " ({$owners[$name]}) and {$class} ({$owner}).",
+                );
+            }
+
+            foreach ($byName as $registeredName => $registeredType) {
+                if ($registeredType::class === $class) {
+                    throw new InvalidArgumentException(
+                        "Transaction type {$class} is registered more than once, under \"{$registeredName}\" and "
+                        . "\"{$name}\".",
+                    );
+                }
+            }
+
+            $byName[$name] = $type;
+            $codecs[$name] = $codec;
+            $owners[$name] = $owner;
+            $listed[] = $name;
+        }
+
+        return new self($byName, $codecs, $owners, $retired);
+    }
+}

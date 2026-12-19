@@ -1,0 +1,201 @@
+# Extending
+
+The ledger is small, and most of what you build on it lives outside it: your chart of accounts, your
+transaction types, and the posting rules that turn a fact into an entry. This page covers the points
+where your code plugs in.
+
+- [Your own transaction types](#your-own-transaction-types)
+- [Registering a transaction-type package](#registering-a-transaction-type-package)
+- [A transaction codec](#a-transaction-codec)
+- [Stored names under your prefix](#stored-names-under-your-prefix)
+- [Every extension point](#every-extension-point)
+
+## Your own transaction types
+
+A transaction type implements `Contracts\TransactionType`:
+
+```php
+use JoelButcher\Ledger\Contracts\Direction;
+use JoelButcher\Ledger\Contracts\TransactionType;
+
+final readonly class DepositHeld implements TransactionType
+{
+    public function wireName(): string
+    {
+        return 'x_deposit_held';      // stored with every transaction of this type, forever
+    }
+
+    public function direction(): Direction
+    {
+        return Direction::Forward;
+    }
+}
+```
+
+An application registers its own types at boot, with the codec that stores them. Application names
+must start with `x_`, which no package may use, so a package you install later can never claim one of
+your names:
+
+```php
+use JoelButcher\Ledger\Core\PostedTransactionCodec;
+use JoelButcher\Ledger\Core\TransactionTypeRegistry;
+
+TransactionTypeRegistry::registerApplication(new PostedTransactionCodec(), new DepositHeld());
+```
+
+Every name is lower_snake_case (`/^[a-z]+(_[a-z]+)*\z/`). A name that is malformed, already claimed by
+another class, or retired is refused with an `InvalidArgumentException` at registration, so a mistake
+shows up at boot rather than in a stream.
+
+## Registering a transaction-type package
+
+A library that ships transaction types registers them as a **package**: one object that names the
+library, lists its types, names the codec that stores them, and lists the names it has retired.
+
+```php
+use JoelButcher\Ledger\Contracts\TransactionCodec;
+use JoelButcher\Ledger\Contracts\TransactionTypePackage;
+use JoelButcher\Ledger\Core\PostedTransactionCodec;
+
+final readonly class RentPackage implements TransactionTypePackage
+{
+    public function name(): string
+    {
+        return 'acme/rent';
+    }
+
+    public function types(): array
+    {
+        return [new RentCharged(), new RentReturned()];
+    }
+
+    public function retired(): array
+    {
+        return ['rent_adjusted'];     // an earlier release stored it; nobody may reuse it
+    }
+
+    public function codec(): TransactionCodec
+    {
+        return new PostedTransactionCodec();
+    }
+}
+
+TransactionTypeRegistry::registerPackage(new RentPackage());
+```
+
+The rules every registrant shares:
+
+- **A name means one thing.** Registering a name for a second class, or a class under a second name,
+  is refused. Registering the same class under the same name again, in a later call, is a no-op, so a
+  boot that runs twice is harmless. Listing a type twice in one call is refused: that is a mistake in
+  the list.
+- **Package names never start with `x_`.** That prefix is for applications, and a package may not
+  retire an `x_` name either.
+- **A retired name is retired for everyone.** Once any package retires a name, no package and no
+  application may register it again, and reading a stored fact under it throws
+  `UnsupportedTransactionType`. Retire a name when you remove a type, so old streams can never be
+  misread as something new.
+- **Names are owned.** `ownerOf($wireName)` reports the package that registered or retired a name, or
+  `application` for an application's.
+
+`TransactionTypeRegistry::global()` is the registry the ledger reads at record and replay time.
+`registerPackage()` and `registerApplication()` add to it. To check a set of registrations without
+touching it, build your own: `TransactionTypeRegistry::empty()->withPackage(...)->withApplication(...)`
+returns a new registry each time.
+
+Register before the first stream is read. A package that wants to be ready with no boot code can
+register from a file in Composer's `autoload.files`.
+
+[`examples/02-register-a-type-package.php`](../examples/02-register-a-type-package.php) shows a package,
+an application type and each refusal.
+
+## A transaction codec
+
+The ledger stores a recorded transaction as one payload. Its `type` key holds the wire name, and that
+name selects the codec registered for it. **Every other key belongs to the codec.**
+
+`PostedTransactionCodec` is the ledger's own codec, for `PostedTransaction`:
+
+```json
+{"id": "txn-1", "type": "rent_charged", "money": {"amount": "950.00", "currency": "GBP"},
+ "provenance": {"type": "lease", "reference": "lease-7"}, "occurred_at": {"second": 1767571200, "nano": 0}}
+```
+
+When your facts carry more than that, implement `Contracts\Transaction` on your own class and write a
+codec for it:
+
+```php
+use JoelButcher\Ledger\Contracts\Transaction;
+use JoelButcher\Ledger\Contracts\TransactionCodec;
+use JoelButcher\Ledger\Contracts\TransactionType;
+use JoelButcher\Ledger\Core\Shared\PayloadValues;
+
+final readonly class MemoCodec implements TransactionCodec
+{
+    public function supports(Transaction $transaction): bool
+    {
+        return $transaction instanceof MemoTransaction;
+    }
+
+    public function encode(Transaction $transaction, string $wireName): array
+    {
+        // supports() has already been asked, so $transaction is a MemoTransaction.
+        return [
+            'id' => $transaction->id()->toString(),
+            'type' => $wireName,
+            'money' => PayloadValues::money($transaction->money()),
+            'memo' => $transaction->memo,
+            'occurred_at' => PayloadValues::instant($transaction->occurredAt()),
+        ];
+    }
+
+    public function decode(array $payload, TransactionType $type): Transaction
+    {
+        return new MemoTransaction(/* read each key back, $type included */);
+    }
+}
+```
+
+- **The whole encode runs before anything is recorded.** A fact the codec does not support, or one it
+  would store under the wrong `type`, is refused with `UnsupportedTransactionType` and leaves the
+  ledger untouched, rather than being recorded and then failing to save.
+- **`encode()` must write `type` as the wire name it is given.** The registry checks, and refuses a
+  payload whose `type` is anything else, because the fact would not replay as itself.
+- **Key order is yours.** The payload is stored exactly as `encode()` returns it.
+- **Encode Brick values through `PayloadValues`**, so money is `{"amount", "currency"}` and time is
+  `{"second", "nano"}` like everything else the ledger stores.
+- **A stored shape is permanent.** Once a codec has written a payload, every later version must read
+  it back. Add keys with a default for older payloads; never rename or remove one.
+
+## Stored names under your prefix
+
+The ledger owns the format of its stored names; you own the prefix. With `acme`:
+
+| API | Returns |
+|---|---|
+| `Core\LedgerEventNames::under('acme')` | each event class => `acme.ledger.{event}` |
+| `Core\LedgerIdentifierNames::under('acme')` | `LedgerId` => `acme.ledger_id` |
+| `Infra\LedgerAggregateRootNames::under('acme')` | `Ledger` => `acme.ledger` |
+| `Infra\LedgerClassNames::map('acme')` / `inflector('acme')` | all three, merged, for a store that holds only ledgers |
+
+A prefix is lowercase letters and underscores, starting with a letter. Anything else throws
+`InvalidArgumentException`. Pick it once: it is part of every stored name, so changing it orphans every
+stream already written. If your store holds aggregates of your own, merge the three maps into your
+own class-name map.
+
+## Every extension point
+
+| Extension point | For |
+|---|---|
+| `Contracts\TransactionType` (`wireName`, `direction`) | your transaction types |
+| `Contracts\Transaction` | facts richer than `PostedTransaction` |
+| `Contracts\TransactionCodec` | storing those facts in a shape you own |
+| `Contracts\TransactionTypePackage` and `TransactionTypeRegistry::registerPackage()` | a library's types, codec and retired names |
+| `TransactionTypeRegistry::registerApplication()` | an application's `x_` types |
+| `Contracts\Provenance` | recording what produced a fact, with your own type names or backed enum |
+| `LedgerEventNames::under()`, `LedgerIdentifierNames::under()`, `LedgerAggregateRootNames::under()` | stored names under your prefix |
+| `Contracts\LedgerAggregateRoot` | posting facts and entries, closing periods |
+| `JournalEntry::of()`, `JournalLine`, `JournalSource`, `AccountReference`, `AccountType`, `AccountCode::dimensioned()`, `AccountPair`, `Direction` | your chart and posting rules |
+| `UnsupportedTransactionType` (not final) | refusals of your own, such as a type your chart cannot post |
+| `Shared\Identifier`, `Shared\AggregateRootIdentifier`, `Shared\PayloadValues` | ids and payloads of your own aggregates |
+| `Testing\Scenario\AggregateScenario` | testing aggregates, see [Testing](testing.md) |

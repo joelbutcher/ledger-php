@@ -1,0 +1,100 @@
+name: Core CI
+
+# Proves the package stands on its own: no framework package is installed, even
+# as a dev dependency, then static analysis and the framework-free suites run on
+# PHP 8.4 and 8.5, on both the locked-at-install and the lowest allowed versions
+# of every dependency.
+#
+# phpstan.core.neon is given explicit paths (every src namespace, the runnable
+# examples and their tests), and phpunit.core.xml.dist is scoped to
+# tests/Contract, tests/Unit and tests/Examples.
+
+# A branch with an open PR runs once, from pull_request. push runs only on
+# main, so the merged result is checked too. Run a branch with no PR by hand.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Core (PHP ${{ matrix.php }}, ${{ matrix.dependencies }} dependencies)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+        dependencies: ['highest', 'lowest']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer:v2
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer/files
+          key: composer-core-${{ runner.os }}-php${{ matrix.php }}-${{ matrix.dependencies }}-${{ hashFiles('**/composer.json') }}
+          restore-keys: composer-core-${{ runner.os }}-php${{ matrix.php }}-${{ matrix.dependencies }}-
+
+      - name: Install dependencies (highest)
+        if: matrix.dependencies == 'highest'
+        run: composer update --no-interaction --prefer-dist
+
+      - name: Install dependencies (lowest)
+        if: matrix.dependencies == 'lowest'
+        run: composer update --no-interaction --prefer-dist --prefer-lowest --prefer-stable
+
+      - name: Prove no framework package is installed
+        run: |
+          if composer show | grep -E '^(illuminate/|laravel/|orchestra/|symfony/framework-bundle )'; then
+            echo 'A framework package is installed. The ledger must not depend on one, even in require-dev.'
+            exit 1
+          fi
+
+      - name: Static analysis (src, examples, tests)
+        run: >-
+          XDEBUG_MODE=off vendor/bin/phpstan analyse
+          -c phpstan.core.neon
+          src/Contracts src/Core src/Infra src/Testing examples tests/Contract tests/Unit tests/Examples
+          --memory-limit=512M
+
+      - name: Unit, Contract and Examples tests
+        run: vendor/bin/phpunit -c phpunit.core.xml.dist
+
+  mutation:
+    name: Mutation (PHP 8.5, 100% MSI)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: pcov
+          tools: composer:v2
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer/files
+          key: composer-core-${{ runner.os }}-php8.5-${{ hashFiles('**/composer.json') }}
+          restore-keys: composer-core-${{ runner.os }}-php8.5-
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Mutation testing (Contracts + Core)
+        run: composer test:mutation

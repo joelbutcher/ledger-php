@@ -1,0 +1,62 @@
+# Stability
+
+Everything the ledger writes into storage is in somebody's event store the moment it is released, so
+none of it ever changes. This page lists all of it. `tests/Contract/FrozenFormatsTest.php` pins every
+item, and the build fails if one moves.
+
+The PHP API is a different matter: it may still change between the `0.x` betas, and every change is
+listed in the [changelog](../CHANGELOG.md) with an upgrade note.
+
+## Frozen from v0.1.0
+
+The ledger owns the format of these strings. The prefix is yours (see
+[Extending](extending.md#stored-names-under-your-prefix)); `{p}` below stands for it.
+
+| What | Value |
+|---|---|
+| Event names | `{p}.ledger.transaction_recorded`, `{p}.ledger.account_opened`, `{p}.ledger.journal_entry_posted`, `{p}.ledger.accounting_period_closed` |
+| Id-type and aggregate-root names | `{p}.ledger_id`, `{p}.ledger` |
+| `AccountType` values | `asset`, `liability`, `income`, `expense`, `contra_income` |
+| `JournalSide` values | `debit`, `credit` |
+| `JournalSourceType` values | `transaction`, `event` |
+| Account-code dimension format | `{role}:{dimension}` (`AccountCode::dimensioned()`) |
+| `AccountOpened` payload | `{"type", "code"}` |
+| `JournalEntryPosted` payload | `{"source": {"type", "reference"}, "occurred_at", "lines": [{"account": {"type", "code"}, "amount", "side"}]}` |
+| `AccountingPeriodClosed` payload | `{"label", "closes_at"}` |
+| `TransactionRecorded` payload | the key `type` holds the wire name and selects the codec; every other key belongs to that codec |
+| `Provenance` | `{"type", "reference"}` |
+| Money | `{"amount": "<decimal string>", "currency": "<ISO 4217 code>"}` (`PayloadValues::money()`) |
+| Instant | `{"second": <int>, "nano": <int>}` (`PayloadValues::instant()`) |
+| `PostedTransactionCodec` payload | `{"id", "type", "money", "provenance", "occurred_at"}`, in that order |
+| Transaction-type names | `/^[a-z]+(_[a-z]+)*\z/`; the prefix `x_` belongs to applications |
+| Stored-name prefix | `/^[a-z][a-z_]*\z/` |
+
+Payload keys are listed in stored order. Keys hold the values described above: money and instants
+through `PayloadValues`, accounts as `{"type", "code"}`.
+
+## What you own
+
+The ledger cannot freeze what it does not write:
+
+- **Your prefix.** Choose it once. Every stored name includes it.
+- **Your transaction types' wire names.** Once a fact is stored under a name, the name is permanent.
+  When you remove a type, retire its name in your package so no one can ever reuse it.
+- **Your codec's payload shape.** Every key your codec writes is frozen from the first release that
+  writes it. Add keys with a default for older payloads; never rename or remove one.
+- **Your account codes and provenance types.** They are stored in every entry and fact.
+
+## Changing the ledger
+
+A change that would alter any string above is not made. A new event gets a new name, a new payload key
+gets a default so that older payloads still decode, and an old shape is read for as long as it may be
+in a stream.
+
+The extraction that created this package changed nothing on this list. The contract suite holds
+messages written by the code it was extracted from, with only the stored-name prefix replaced, and
+requires the ledger both to write them again and to read them back, byte for byte, headers included:
+
+- a ledger stream covering every account type, a multi-currency entry, a sub-second timestamp, a
+  period close and a later entry, and a transaction-backed entry posted on its own;
+- three recorded transactions stored through a codec of the extracted-from shape (an external
+  reference in the middle of the payload, and a tax breakdown only when there is one): a taxed charge,
+  an untaxed fee, and a credit note whose breakdown holds negative tax.

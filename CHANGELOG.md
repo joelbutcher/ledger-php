@@ -1,0 +1,39 @@
+# Changelog
+
+All notable changes to this package are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). What you store is
+frozen from `v0.1.0`; [docs/stability.md](docs/stability.md#frozen-from-v010) has the full
+list. The PHP API may still break between the betas, and every break is listed here with an
+upgrade note. From `v1.0.0` the package follows
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Each release's notes are written once, in its GitHub release, and added here automatically when the
+release is published.
+
+## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.1.0...HEAD)
+
+## v0.1.0 - 2026-12-19
+
+The first beta: a pure double-entry ledger, extracted from an existing event-sourced core so that
+other packages can build on it.
+
+### Added
+
+- `Infra\Ledger`, the event-sourced ledger aggregate, behind `Contracts\LedgerAggregateRoot`:
+  `recordTransaction()`, `recordEntry()` and `closePeriod()`.
+- Journal entries that balance per currency (`JournalEntry::of()`, `JournalLine`, `JournalSource`),
+  reversal with `reversedAs()`, and accounts opened on first use with a type they keep
+  (`AccountReference`, `AccountType`, `AccountCode::dimensioned()`).
+- Accounting periods: a close that only moves forward, and `Err(ClosedAccountingPeriod)` for an
+  entry dated inside it.
+- `Contracts\Transaction`, the interface a recorded fact implements, and `PostedTransaction`, the
+  ledger's own implementation, stored by `PostedTransactionCodec`.
+- `Contracts\Provenance`, an open `{type, reference}` pair recording what produced a fact.
+- `Core\TransactionTypeRegistry`: transaction-type packages (`TransactionTypePackage`), application
+  types under the `x_` prefix, retired names, and a codec per wire name (`TransactionCodec`).
+- Stored names under a prefix you choose: `LedgerEventNames::under()`,
+  `LedgerIdentifierNames::under()`, `LedgerAggregateRootNames::under()`, and
+  `LedgerClassNames::map()` / `inflector()`.
+- `Shared\Identifier`, `Shared\AggregateRootIdentifier`, `Shared\PayloadValues` and the
+  `Testing\Scenario\AggregateScenario` test DSL.
