@@ -17,8 +17,42 @@ Every rule on this page also has a worked scenario in
 
 ## Storing a ledger
 
-The ledger is an ordinary EventSauce aggregate root, so any EventSauce message repository stores it.
-What it needs from you is a **prefix** for its stored names, chosen once and never changed:
+The ledger is an ordinary EventSauce aggregate root, stored through an EventSauce message repository.
+Your event store must do two things, or the books can be damaged without an error:
+
+1. **Refuse a version twice.** Put a **unique** index on the stream id and version. It is what stops two
+   processes posting the same source at the same time. Without it, both are stored, and the ledger
+   replays them without complaint. EventSauce's
+   [default table schema](https://eventsauce.io/docs/message-storage/repository-table-schema/) declares
+   that index as an ordinary `KEY`, so check yours:
+
+   ```sql
+   CREATE UNIQUE INDEX ledger_events_stream ON ledger_events (aggregate_root_id, version);
+   ```
+
+2. **Fail when a payload can't be encoded.** EventSauce's Doctrine repository passes no JSON flags by
+   default, and then stores an empty payload when encoding fails. Pass `JSON_THROW_ON_ERROR`. The ledger
+   refuses text that is not valid UTF-8 itself, but this also covers any other events in your store.
+
+With `eventsauce/message-repository-for-doctrine`:
+
+```php
+use EventSauce\EventSourcing\Serialization\ConstructingMessageSerializer;
+use EventSauce\IdEncoding\StringIdEncoder;
+use EventSauce\MessageRepository\DoctrineMessageRepository\DoctrineMessageRepository;
+use JoelButcher\Ledger\Infra\LedgerClassNames;
+
+$messageRepository = new DoctrineMessageRepository(
+    $connection,
+    'ledger_events',
+    new ConstructingMessageSerializer(LedgerClassNames::inflector('acme')),
+    JSON_THROW_ON_ERROR,
+    null,
+    new StringIdEncoder(),                    // the default encoder accepts only UUIDs
+);
+```
+
+What the ledger needs from you is a **prefix** for its stored names, chosen once and never changed:
 
 ```php
 use EventSauce\EventSourcing\DefaultHeadersDecorator;
@@ -49,15 +83,19 @@ At boot, register every transaction type the ledger may store, before the first 
 
 ```php
 use JoelButcher\Ledger\Contracts\LedgerId;
-use JoelButcher\Ledger\Infra\Ledger;
 
-$ledger = Ledger::open(LedgerId::fromString('books-1'));
+$ledger = $ledgers->retrieve(LedgerId::fromString('books-1'));
 
 $ledger->recordEntry($entry->source, $entry)
     ->expect('the books are open');     // in production, handle Err(ClosedAccountingPeriod)
 
 $ledgers->persist($ledger);
 ```
+
+Always start from `retrieve()`, for the first posting as well: books that were never stored come back
+empty. `Ledger::open()` also gives an empty ledger, but it does not look at the store. Called for books
+that already exist, it has forgotten every posted source and closed period, so use it only in tests or
+for an id you know is new.
 
 There are two ways to post:
 
@@ -72,7 +110,36 @@ inside a closed period. Everything else that can go wrong is a wiring mistake an
 Each source can be posted **once**. A second entry for the same source throws `LogicException`,
 because it would double-post. So the code that posts must be idempotent per source: give each entry a
 stable source reference, such as `sale:{invoice id}`, and a redelivered message is refused instead of
-posted twice.
+posted twice. Across processes, that promise rests on the
+[unique index](#storing-a-ledger).
+
+### When two processes post at once
+
+Both load the ledger at the same version, and the unique index lets only one of them save. The other
+gets EventSauce's `UnableToPersistMessages`, and nothing of its posting is stored. Load the ledger again
+and repeat the posting:
+
+```php
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use EventSauce\EventSourcing\UnableToPersistMessages;
+
+for ($attempt = 1; ; $attempt++) {
+    $ledger = $ledgers->retrieve($id);
+    $ledger->recordEntry($entry->source, $entry)->expect('the books are open');
+
+    try {
+        $ledgers->persist($ledger);
+        break;
+    } catch (UnableToPersistMessages $exception) {
+        if ($attempt === 5 || !$exception->getPrevious() instanceof UniqueConstraintViolationException) {
+            throw $exception;
+        }
+    }
+}
+```
+
+Never save the same `$ledger` object again after a failure: it is out of date. If you save inside a
+database transaction of your own, roll it back and repeat the whole transaction.
 
 The ledger opens accounts as it first sees them (`{prefix}.ledger.account_opened`) and refuses the same
 code later with a different `AccountType`.
@@ -188,7 +255,7 @@ stored shapes.
 | An entry dated before the close boundary | `Err(ClosedAccountingPeriod)`, nothing recorded |
 | Lines that do not balance per currency, or no lines | `UnbalancedJournalEntry` from `JournalEntry::of()` |
 | A zero or negative journal line, or a zero or negative transaction | `InvalidArgumentException` |
-| An empty account code, source reference, provenance reference or period label | `InvalidArgumentException` |
+| An id, account code, source reference, provenance reference or period label that is empty or not valid UTF-8 | `InvalidArgumentException` |
 | A provenance type that is not lower_snake_case | `InvalidArgumentException` |
 | A second entry for a source already posted | `LogicException` |
 | A transaction whose entry does not match it (other source, time, currency or amount) | `LogicException` |
@@ -196,4 +263,5 @@ stored shapes.
 | An account code seen again with a different `AccountType` | `LogicException` |
 | A reversal that keeps the source it reverses | `LogicException` |
 | A period close that does not move forward | `LogicException` |
-| A transaction type that is not registered, or a stored name that is unknown or retired | `UnsupportedTransactionType` |
+| A transaction whose type is retired or not registered, or whose stored payload JSON cannot hold | `UnsupportedTransactionType` |
+| A stored transaction whose type nothing registers | `UnsupportedTransactionType` |

@@ -40,10 +40,10 @@ use JoelButcher\Ledger\Contracts\JournalEntry;
 use JoelButcher\Ledger\Contracts\JournalLine;
 use JoelButcher\Ledger\Contracts\JournalSource;
 use JoelButcher\Ledger\Contracts\LedgerId;
-use JoelButcher\Ledger\Infra\Ledger;
 use Psl\Collection\Vector;
 
-$ledger = Ledger::open(LedgerId::fromString('books-1'));
+// $ledgers is an EventSauce aggregate-root repository: see "Storing a ledger" in the guide.
+$ledger = $ledgers->retrieve(LedgerId::fromString('books-1')); // empty the first time
 
 $sale = JournalSource::fromEvent('sale:inv-1');
 $entry = JournalEntry::of($sale, Instant::now(), new Vector([
@@ -52,8 +52,12 @@ $entry = JournalEntry::of($sale, Instant::now(), new Vector([
 ]));
 
 $ledger->recordEntry($sale, $entry)->expect('the books are open');
-$ledgers->persist($ledger); // any EventSauce aggregate-root repository
+$ledgers->persist($ledger);
 ```
+
+> **Your event store needs a unique index on the stream id and version.** Without it, two processes can
+> post the same sale twice. EventSauce's default table schema doesn't have one. See
+> [Storing a ledger](docs/guide.md#storing-a-ledger).
 
 Store it under names of your own choosing, with a prefix you pick once and keep:
 
