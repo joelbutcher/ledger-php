@@ -7,6 +7,7 @@ namespace JoelButcher\Ledger\Contracts;
 use BackedEnum;
 use InvalidArgumentException;
 use Psl\Regex;
+use Psl\Str;
 
 /**
  * Where a {@see Transaction} fact came from: what kind of thing produced it
@@ -41,7 +42,7 @@ final readonly class Provenance
 
     /**
      * @throws InvalidArgumentException when the type is not lower_snake_case (an enum is read by its
-     *     value), or the reference is empty (programmer error)
+     *     value), or the reference is empty or not valid UTF-8 (programmer error)
      */
     public function __construct(string|BackedEnum $type, string $reference)
     {
@@ -49,6 +50,12 @@ final readonly class Provenance
 
         if ($reference === '') {
             throw new InvalidArgumentException('A provenance reference cannot be empty.');
+        }
+
+        if (!Str\is_utf8($reference)) {
+            throw new InvalidArgumentException(
+                'A provenance reference must be valid UTF-8, or it could not be stored.',
+            );
         }
 
         $this->type = $type;

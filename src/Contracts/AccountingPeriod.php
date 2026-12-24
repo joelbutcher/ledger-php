@@ -6,6 +6,7 @@ namespace JoelButcher\Ledger\Contracts;
 
 use Brick\DateTime\Instant;
 use InvalidArgumentException;
+use Psl\Str;
 
 /**
  * A reporting period the books are closed for — a month, a quarter, a 13-period
@@ -32,6 +33,12 @@ final readonly class AccountingPeriod
     ) {
         if ($label === '') {
             throw new InvalidArgumentException('An accounting period label cannot be empty.');
+        }
+
+        if (!Str\is_utf8($label)) {
+            throw new InvalidArgumentException(
+                'An accounting period label must be valid UTF-8, or it could not be stored.',
+            );
         }
 
         $this->label = $label;

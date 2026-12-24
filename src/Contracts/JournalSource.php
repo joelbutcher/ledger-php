@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JoelButcher\Ledger\Contracts;
 
 use InvalidArgumentException;
+use Psl\Str;
 
 /**
  * What a {@see JournalEntry} was posted for: a {@see Transaction} fact, or a
@@ -25,6 +26,12 @@ final readonly class JournalSource
     ) {
         if ($reference === '') {
             throw new InvalidArgumentException('A journal source reference cannot be empty.');
+        }
+
+        if (!Str\is_utf8($reference)) {
+            throw new InvalidArgumentException(
+                'A journal source reference must be valid UTF-8, or it could not be stored.',
+            );
         }
 
         $this->reference = $reference;

@@ -64,4 +64,19 @@ final class JournalSourceTest extends TestCase
             'A different reference must differ.',
         );
     }
+
+    #[Test]
+    public function itRejectsAReferenceThatIsNotUtf8(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A journal source reference must be valid UTF-8, or it could not be stored.');
+
+        JournalSource::fromEvent("sale:caf\xe9");
+    }
+
+    #[Test]
+    public function itAcceptsAReferenceInAnyScript(): void
+    {
+        self::assertSame('sale:café', JournalSource::fromEvent('sale:café')->reference);
+    }
 }

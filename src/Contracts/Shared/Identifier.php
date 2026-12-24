@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace JoelButcher\Ledger\Contracts\Shared;
 
 use InvalidArgumentException;
+use Psl\Str;
 
 /**
- * A domain identifier backed by an opaque, non-empty string (typically a ULID).
+ * A domain identifier backed by an opaque, non-empty UTF-8 string (typically a ULID).
  *
  * Bounded contexts declare their own identity types by extending this base, e.g.
  * `final readonly class InvoiceId extends Identifier {}`. Aggregate-root ids
@@ -24,6 +25,10 @@ abstract readonly class Identifier
     {
         if ($value === '') {
             throw new InvalidArgumentException('An identifier value cannot be empty.');
+        }
+
+        if (!Str\is_utf8($value)) {
+            throw new InvalidArgumentException('An identifier value must be valid UTF-8, or it could not be stored.');
         }
 
         $this->value = $value;

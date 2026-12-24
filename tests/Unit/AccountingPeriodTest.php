@@ -58,4 +58,19 @@ final class AccountingPeriodTest extends TestCase
 
         new AccountingPeriod('', Instant::of(self::AUGUST_ENDS));
     }
+
+    #[Test]
+    public function itRejectsALabelThatIsNotUtf8(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('An accounting period label must be valid UTF-8, or it could not be stored.');
+
+        new AccountingPeriod("f\xe9vrier", Instant::of(self::AUGUST_ENDS));
+    }
+
+    #[Test]
+    public function itAcceptsALabelInAnyScript(): void
+    {
+        self::assertSame('février', new AccountingPeriod('février', Instant::of(self::AUGUST_ENDS))->label);
+    }
 }

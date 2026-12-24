@@ -57,4 +57,19 @@ final class AccountReferenceTest extends TestCase
             'revenue',
         )));
     }
+
+    #[Test]
+    public function itRejectsACodeThatIsNotUtf8(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('An account code must be valid UTF-8, or it could not be stored.');
+
+        new AccountReference(AccountType::Asset, "receivable:caf\xe9");
+    }
+
+    #[Test]
+    public function itAcceptsACodeInAnyScript(): void
+    {
+        self::assertSame('receivable:café', new AccountReference(AccountType::Asset, 'receivable:café')->code);
+    }
 }

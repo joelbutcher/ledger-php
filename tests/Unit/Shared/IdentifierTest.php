@@ -87,4 +87,19 @@ final class IdentifierTest extends TestCase
         self::assertSame('ledger-1', $id->toString());
         self::assertInstanceOf(LedgerId::class, LedgerId::fromString('ledger-1'));
     }
+
+    #[Test]
+    public function itRejectsAValueThatIsNotUtf8(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('An identifier value must be valid UTF-8, or it could not be stored.');
+
+        TransactionId::fromString("caf\xe9");
+    }
+
+    #[Test]
+    public function itAcceptsAValueInAnyScript(): void
+    {
+        self::assertSame('café', TransactionId::fromString('café')->value);
+    }
 }

@@ -105,4 +105,19 @@ final class ProvenanceTest extends TestCase
         self::assertFalse($provenance->equals(new Provenance('invoice', 'inv_2')), 'A different reference differs.');
         self::assertFalse($provenance->equals(new Provenance('manual', 'inv_1')), 'A different type differs.');
     }
+
+    #[Test]
+    public function itRejectsAReferenceThatIsNotUtf8(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A provenance reference must be valid UTF-8, or it could not be stored.');
+
+        new Provenance('invoice', "caf\xe9");
+    }
+
+    #[Test]
+    public function itAcceptsAReferenceInAnyScript(): void
+    {
+        self::assertSame('請求書-1', new Provenance('invoice', '請求書-1')->reference);
+    }
 }

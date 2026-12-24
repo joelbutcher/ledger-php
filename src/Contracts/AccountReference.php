@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JoelButcher\Ledger\Contracts;
 
 use InvalidArgumentException;
+use Psl\Str;
 
 /**
  * A fully-resolved reference to a ledger account: its stable {@see $code}
@@ -25,6 +26,10 @@ final readonly class AccountReference
     ) {
         if ($code === '') {
             throw new InvalidArgumentException('An account code cannot be empty.');
+        }
+
+        if (!Str\is_utf8($code)) {
+            throw new InvalidArgumentException('An account code must be valid UTF-8, or it could not be stored.');
         }
 
         $this->code = $code;
