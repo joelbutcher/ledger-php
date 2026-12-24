@@ -271,7 +271,7 @@ final class AggregateScenario
      *
      * The second half is not a convenience — it is the invariant. A throw in this
      * package means *programmer error* (expected outcomes are values: see
-     * `Result<…, BalanceRejection>`), so an event recorded on a path that throws is
+     * `Result<…, ClosedAccountingPeriod>`), so an event recorded on a path that throws is
      * a bug encoded as permanent history. Events are immutable and their
      * serialized names are permanent identifiers, so that is the one class of
      * defect a later deploy cannot fix — only a compensating event can, and the

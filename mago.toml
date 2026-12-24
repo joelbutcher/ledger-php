@@ -72,7 +72,7 @@ trait-name = { enabled = true, psr = false }
 # Correctness
 assert-description = { enabled = true }
 no-empty-catch-clause = { enabled = true }
-no-assign-in-condition = { enabled = false } # No, thanks. ~Erik
+no-assign-in-condition = { enabled = false } # deliberate: assigning in a condition is allowed here
 identity-comparison = { enabled = true }
 invalid-open-tag = { enabled = true }
 strict-behavior = { enabled = true }
@@ -94,9 +94,8 @@ no-goto = { enabled = true }
 no-else-clause = { enabled = false }
 # Every hit is a false positive here, in two shapes, so the rule is off rather
 # than suppressed at 13 call sites:
-#   - Core policies take a *current-state fact* to guard on (`$alreadyRecorded`,
-#     `$settlementSuspended`, `$withdrawnPostFunding`, `$hasMandate`). The flag
-#     selects no behaviour; splitting each into two methods yields one that always
+#   - Core policies take a *current-state fact* to guard on (`$alreadyRecorded`).
+#     The flag selects no behaviour; splitting it into two methods yields one that always
 #     throws and one that does nothing, and pushes the branch into the aggregate —
 #     inverting "aggregates guard; policies decide" and vacating the mutation gate.
 #   - Table-driven tests take `bool $expected` from a #[DataProvider]; there is no
