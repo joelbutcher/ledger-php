@@ -38,7 +38,7 @@ jobs:
       # personal repository GitHub Actions cannot be exempted from it. Deploy
       # keys can: checking out with the repository's write deploy key makes the
       # commit step below push over SSH as that key, which the ruleset lets through.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: main
           ssh-key: ${{ secrets.CHANGELOG_DEPLOY_KEY }}
