@@ -17,6 +17,19 @@ The ledger is small on purpose. A feature request that adds a domain concept (a 
 a kind of transaction, a posting rule) belongs in the package that needs it, built on the
 [extension points](docs/extending.md), not in the ledger.
 
+## Setup
+
+You need PHP 8.4 or 8.5, Composer, and a coverage driver: [Xdebug](https://xdebug.org/docs/install) or
+[PCOV](https://github.com/krakjoe/pcov). Without one, `composer test:unit` and `composer test:mutation`
+fail with "No code coverage driver available".
+
+```bash
+git clone https://github.com/joelbutcher/ledger-php.git
+cd ledger-php
+composer install
+php -m | grep -iE 'xdebug|pcov'     # should print the driver you installed
+```
+
 ## The gate
 
 Every change must pass the full gate locally before you open a pull request:

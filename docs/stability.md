@@ -46,6 +46,19 @@ The ledger cannot freeze what it does not write:
   writes it. Add keys with a default for older payloads; never rename or remove one.
 - **Your account codes and provenance types.** They are stored in every entry and fact.
 
+## Keep personal data out
+
+Nothing in the stream is ever edited or deleted, so it is the wrong place for anything you may have to
+erase. Use opaque ids, such as `receivable:tenant_7` and `sale:inv-1`, in everything you put there:
+
+- account codes;
+- ledger ids, transaction ids and source references;
+- provenance references and accounting-period labels;
+- every key your own codec writes, free-text notes above all.
+
+Keep names, email addresses and bank details in your own tables, keyed by those ids, where you can delete
+them without touching the books.
+
 ## Changing the ledger
 
 A change that would alter any string above is not made. A new event gets a new name, a new payload key

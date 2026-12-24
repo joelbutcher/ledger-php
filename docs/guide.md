@@ -10,6 +10,7 @@ Every rule on this page also has a worked scenario in
 - [Recording a transaction](#recording-a-transaction)
 - [Accounting periods](#accounting-periods)
 - [Correcting a mistake](#correcting-a-mistake)
+- [How big a ledger can get](#how-big-a-ledger-can-get)
 - [Events](#events)
 - [What it refuses](#what-it-refuses)
 
@@ -239,6 +240,10 @@ $ledger->recordEntry($lateEntry->source, $lateEntry)->match(
   recorded. Deciding which open period it belongs in is an accounting judgement; the ledger will not
   guess.
 - Closes only move forward. Closing at or before the current boundary throws.
+- **A close is permanent.** There is no reopen. The ledger has no clock, so it can't tell that a date is
+  wrong: pass milliseconds where seconds are expected and the books close for thousands of years, and only
+  editing the stored stream or starting a new ledger gets them back. Check the date in your own code
+  first, for example that it is not in the future.
 - Closing a period does not stop the ledger. Entries dated after the boundary are accepted as usual.
 
 ## Correcting a mistake
@@ -260,6 +265,29 @@ entry yourself and pass the original's source as the last argument of `JournalEn
 stores the link but does not check it: it will accept a second reversal of the same entry, or one of an
 entry it never posted. Deriving the reversal's source from the original's, as above, stops the first,
 because a source can be posted only once.
+
+## How big a ledger can get
+
+Loading a ledger replays its whole stream, and every posting loads it first. There are no snapshots, so
+the cost grows in a straight line with the number of entries:
+
+| Entries | Load time | Memory kept | Database size |
+|---|---|---|---|
+| 1,000 | 0.02 s | 0.5 MB | 1.4 MB |
+| 10,000 | 0.15 s | 1.6 MB | 11.2 MB |
+| 100,000 | 1.39 s | 10.5 MB | 86.5 MB |
+
+Measured once on a laptop with PHP 8.5, SQLite and 5,000 accounts. Measure your own store before relying
+on these.
+
+Writers to one ledger also compete: each posting needs the next version, so two at once means one
+[retries](#when-two-processes-post-at-once).
+
+When either starts to hurt, split the books: one ledger per legal entity, or a new one each financial year
+that starts with an entry carrying the closing balances forward. The ledger refuses a repeated source, a
+changed account type and a closed period only **within one ledger**, so a source must always go to the same
+one. For balances and reports, build a projection from the [events](#events) rather than loading the
+ledger.
 
 ## Events
 
@@ -290,4 +318,4 @@ stored shapes.
 | A reversal that keeps the source it reverses | `LogicException` |
 | A period close that does not move forward | `LogicException` |
 | A transaction whose type is retired or not registered, or whose payload JSON cannot hold or its codec cannot read back | `UnsupportedTransactionType` |
-| A stored transaction whose type nothing registers | `UnsupportedTransactionType` |
+| A stored transaction whose type nothing registers | `UnsupportedTransactionType`, wrapped in EventSauce's `UnableToReconstituteAggregateRoot` when it comes from `retrieve()`; read it with `getPrevious()` |
