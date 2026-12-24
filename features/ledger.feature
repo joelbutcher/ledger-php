@@ -57,6 +57,7 @@ Feature: Double-entry ledger
     Then the entry credits "receivable" with "120.00" GBP
     And the entry debits "sales" with "120.00" GBP
     And the entry has exactly 2 lines
+    And the entry names "sale-1" as the entry it reverses
     And the ledger now holds 0 transactions and 2 journal entries
 
   Scenario: A reversal dated in a closed period is refused

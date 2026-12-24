@@ -45,7 +45,7 @@ TransactionTypeRegistry::registerApplication(new PostedTransactionCodec(), new D
 
 Every name is lower_snake_case (`/^[a-z]+(_[a-z]+)*\z/`). A name that is malformed, already claimed by
 another class, or retired is refused with an `InvalidArgumentException` at registration, so a mistake
-shows up at boot rather than in a stream.
+shows up at boot rather than in a stream. So is a type registered again with a different codec class.
 
 ## Registering a transaction-type package
 
@@ -164,6 +164,10 @@ final readonly class MemoCodec implements TransactionCodec
   ledger untouched, rather than being recorded and then failing to save.
 - **The payload must be storable as JSON.** Text that is not valid UTF-8 is refused with
   `UnsupportedTransactionType`, before anything is recorded.
+- **The payload must read back as the same fact.** Before recording, the registry decodes the payload and
+  encodes the result again. If `decode()` throws, or the second payload differs from the first, the fact
+  is refused with `UnsupportedTransactionType`. So `encode()` must depend only on the fact: a payload that
+  holds the current time, for example, is never the same twice.
 - **`encode()` must write `type` as the wire name it is given.** The registry checks, and refuses a
   payload whose `type` is anything else, because the fact would not replay as itself.
 - **Key order is yours.** The payload is stored exactly as `encode()` returns it.

@@ -14,8 +14,9 @@ knows about, and draws the line between what the ledger decides and what you dec
 
 ## Accounts
 
-An account is a code and a type: `new AccountReference(AccountType::Asset, 'cash')`. There are five
-types, `asset`, `liability`, `income`, `expense` and `contra_income`.
+An account is a code and a type: `new AccountReference(AccountType::Asset, 'cash')`. There are six
+types, `asset`, `liability`, `equity`, `income`, `expense` and `contra_income`. Use `equity` for capital,
+retained earnings and the other side of opening balances.
 
 There is no chart to declare up front. The ledger opens an account the first time an entry uses it,
 and records that it did (`{prefix}.ledger.account_opened`). From then on the code keeps the type it was
@@ -41,7 +42,7 @@ Every entry has a **source**, which says what it posts, and each source can be p
   produces the same source and is refused rather than posted twice.
 
 Entries are never edited. A mistake is put right with `reversedAs()`, which posts every line on the
-other side under a new source.
+other side under a new source and stores which entry it reverses.
 
 ## Transactions
 

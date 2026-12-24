@@ -24,11 +24,14 @@ final readonly class JournalEntry
     /**
      * @param VectorInterface<JournalLine> $lines always the immutable copy {@see of()} took and
      *                                            balanced, never the caller's vector
+     * @param JournalSource|null            $reverses the source of the entry this one undoes, or null when it is
+     *                                            not a reversal
      */
     private function __construct(
         public JournalSource $source,
         public Instant $occurredAt,
         public VectorInterface $lines,
+        public ?JournalSource $reverses,
     ) {}
 
     /**
@@ -42,12 +45,25 @@ final readonly class JournalEntry
      * the copy is what gets checked and kept: the caller's vector can change
      * afterwards without the entry noticing.
      *
+     * `$reverses` names the entry this one undoes. {@see reversedAs()} sets it for
+     * a full mirror image; pass it yourself for a correction you build by hand,
+     * such as a partial reversal.
+     *
      * @param VectorInterface<JournalLine> $lines
      *
      * @throws UnbalancedJournalEntry when the lines do not balance to zero per currency
+     * @throws \LogicException when the entry claims to reverse its own source (programmer error)
      */
-    public static function of(JournalSource $source, Instant $occurredAt, VectorInterface $lines): self
-    {
+    public static function of(
+        JournalSource $source,
+        Instant $occurredAt,
+        VectorInterface $lines,
+        ?JournalSource $reverses = null,
+    ): self {
+        if ($reverses !== null && $source->equals($reverses)) {
+            throw new \LogicException('A reversing entry must carry its own source, not the source it reverses.');
+        }
+
         $lines = new Vector($lines->toArray());
 
         if ($lines->count() === 0) {
@@ -80,7 +96,7 @@ final readonly class JournalEntry
             }
         }
 
-        return new self($source, $occurredAt, $lines);
+        return new self($source, $occurredAt, $lines, $reverses);
     }
 
     /**
@@ -94,6 +110,11 @@ final readonly class JournalEntry
      * stream. Deleting or editing the original would destroy the audit trail
      * that is the whole point of keeping one.
      *
+     * The reversal carries this entry's source as {@see $reverses}, and the link is
+     * stored, so the stream itself says which entry a correction undoes. The ledger
+     * records the link and does not check it: whether that entry was posted, or has
+     * been reversed before, is for the caller to know.
+     *
      * The reversal balances by construction — flipping every side preserves the
      * per-currency totals — but is still built through {@see of()}, so the
      * invariant is checked rather than assumed.
@@ -102,10 +123,6 @@ final readonly class JournalEntry
      */
     public function reversedAs(JournalSource $source, Instant $occurredAt): self
     {
-        if ($source->equals($this->source)) {
-            throw new \LogicException('A reversing entry must carry its own source, not the source it reverses.');
-        }
-
         $reversed = [];
 
         foreach ($this->lines as $line) {
@@ -114,6 +131,6 @@ final readonly class JournalEntry
                 : JournalLine::debit($line->account, $line->amount);
         }
 
-        return self::of($source, $occurredAt, new Vector($reversed));
+        return self::of($source, $occurredAt, new Vector($reversed), $this->source);
     }
 }

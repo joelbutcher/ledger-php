@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JoelButcher\Ledger\Tests\Unit\Shared;
 
 use Brick\DateTime\Instant;
+use Brick\Money\Currency;
 use Brick\Money\Money;
 use JoelButcher\Ledger\Core\Shared\PayloadValues;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -34,6 +35,22 @@ final class PayloadValuesTest extends TestCase
             $original->isEqualTo(PayloadValues::moneyFrom(PayloadValues::money($original))),
             'Money must survive a payload round-trip without loss.',
         );
+    }
+
+    /**
+     * The shape keeps no scale, so only an ISO currency at its standard scale comes
+     * back as it went in.
+     */
+    #[Test]
+    public function onlyAnIsoCurrencyAtItsStandardScaleReadsBack(): void
+    {
+        $fourDecimalPounds = new Currency('GBP', 826, 'Pound Sterling', 4);
+
+        self::assertTrue(PayloadValues::readsBack(Money::of('42.00', 'GBP')));
+        self::assertTrue(PayloadValues::readsBack(Money::of('500', 'JPY')));
+        self::assertFalse(PayloadValues::readsBack(Money::of('1.23', $fourDecimalPounds)), 'It reads back as 1.23.');
+        self::assertFalse(PayloadValues::readsBack(Money::of('1.2345', $fourDecimalPounds)), 'It needs rounding.');
+        self::assertFalse(PayloadValues::readsBack(Money::of('1.00', new Currency('ZZZ', 0, 'Token', 2))));
     }
 
     #[Test]

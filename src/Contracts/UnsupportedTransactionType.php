@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JoelButcher\Ledger\Contracts;
 
 use LogicException;
+use Throwable;
 
 /**
  * Thrown when a stored wire name resolves to no registered type, when a type is
@@ -77,16 +78,22 @@ class UnsupportedTransactionType extends LogicException
     /**
      * The codec registered for a wire name cannot store this fact: it does not
      * support the fact's class, or it wrote a payload whose `type` is not the wire
-     * name or that JSON cannot hold. Recording the fact would leave an event that
-     * cannot be stored, or one that replays as another type.
+     * name or that JSON cannot hold, or it cannot read back what it wrote.
+     * Recording the fact would leave an event that cannot be stored, one that
+     * replays as another type, or one that stops the ledger from loading.
      *
      * @param class-string<TransactionCodec> $codec
      */
-    public static function codecRefuses(string $codec, string $wireName, string $reason): self
-    {
+    public static function codecRefuses(
+        string $codec,
+        string $wireName,
+        string $reason,
+        ?Throwable $previous = null,
+    ): self {
         return new self(
             "The codec {$codec} registered for the transaction type wire name \"{$wireName}\" cannot store the "
             . "fact: {$reason}.",
+            previous: $previous,
         );
     }
 }

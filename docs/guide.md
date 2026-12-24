@@ -107,11 +107,27 @@ There are two ways to post:
 Both return `Result<JournalSource, ClosedAccountingPeriod>`. The only expected refusal is an entry dated
 inside a closed period. Everything else that can go wrong is a wiring mistake and throws.
 
-Each source can be posted **once**. A second entry for the same source throws `LogicException`,
+Each source can be posted **once**. A second entry for the same source throws `SourceAlreadyPosted`,
 because it would double-post. So the code that posts must be idempotent per source: give each entry a
 stable source reference, such as `sale:{invoice id}`, and a redelivered message is refused instead of
 posted twice. Across processes, that promise rests on the
 [unique index](#storing-a-ledger).
+
+A queue consumer can treat that refusal as success, because the posting is already in the books:
+
+```php
+use JoelButcher\Ledger\Contracts\SourceAlreadyPosted;
+
+try {
+    $ledger->recordEntry($entry->source, $entry)->expect('the books are open');
+    $ledgers->persist($ledger);
+} catch (SourceAlreadyPosted $refusal) {
+    $logger->info('Already posted.', ['source' => $refusal->source->reference]);
+}
+```
+
+The ledger remembers which sources are taken, not what each one posted. An entry that reuses a source with
+a different amount gets the same refusal, so make sure your references can't collide.
 
 ### When two processes post at once
 
@@ -165,6 +181,8 @@ $entry = JournalEntry::of(JournalSource::fromEvent('sale:inv-1'), $occurredAt, n
 - `JournalEntry::of()` sums debits and credits **per currency** and throws `UnbalancedJournalEntry` on
   any difference, or when there are no lines.
 - `JournalLine` amounts are strictly positive. The side carries the direction, never the sign.
+- Amounts are stored as a decimal and an ISO 4217 code, so use an ISO currency at its standard number of
+  decimals. The ledger refuses an amount that would not read back the same, such as pounds to four places.
 - The ledger never chooses accounts. Building the entry is your posting rule's job.
 
 ## Recording a transaction
@@ -236,6 +254,13 @@ $ledger->recordEntry($reversal->source, $reversal);
 `reversedAs()` swaps every line's side and gives the reversal its own source (passing the original
 source throws). The reversal is dated like any other entry, so a closed period refuses it too.
 
+The reversal also stores the source of the entry it undoes, as `$reversal->reverses`, so an auditor can
+follow a correction back to its original. For a correction that is not a full mirror image, build the
+entry yourself and pass the original's source as the last argument of `JournalEntry::of()`. The ledger
+stores the link but does not check it: it will accept a second reversal of the same entry, or one of an
+entry it never posted. Deriving the reversal's source from the original's, as above, stops the first,
+because a source can be posted only once.
+
 ## Events
 
 | Event name | Class | Recorded when |
@@ -257,11 +282,12 @@ stored shapes.
 | A zero or negative journal line, or a zero or negative transaction | `InvalidArgumentException` |
 | An id, account code, source reference, provenance reference or period label that is empty or not valid UTF-8 | `InvalidArgumentException` |
 | A provenance type that is not lower_snake_case | `InvalidArgumentException` |
-| A second entry for a source already posted | `LogicException` |
+| A second entry for a source already posted | `SourceAlreadyPosted` (a `LogicException`) |
+| An amount that would not read back from storage the same, such as a custom currency scale | `LogicException`, or `UnsupportedTransactionType` for the transaction's own amount |
 | A transaction whose entry does not match it (other source, time, currency or amount) | `LogicException` |
 | A transaction-backed source passed to `recordEntry()`, or an entry whose source is not the one passed | `LogicException` |
 | An account code seen again with a different `AccountType` | `LogicException` |
 | A reversal that keeps the source it reverses | `LogicException` |
 | A period close that does not move forward | `LogicException` |
-| A transaction whose type is retired or not registered, or whose stored payload JSON cannot hold | `UnsupportedTransactionType` |
+| A transaction whose type is retired or not registered, or whose payload JSON cannot hold or its codec cannot read back | `UnsupportedTransactionType` |
 | A stored transaction whose type nothing registers | `UnsupportedTransactionType` |

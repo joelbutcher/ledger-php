@@ -11,6 +11,7 @@ use JoelButcher\Ledger\Contracts\ClosedAccountingPeriod;
 use JoelButcher\Ledger\Contracts\JournalEntry;
 use JoelButcher\Ledger\Contracts\JournalSource;
 use JoelButcher\Ledger\Contracts\Transaction;
+use JoelButcher\Ledger\Core\Shared\PayloadValues;
 use LogicException;
 
 /**
@@ -53,6 +54,23 @@ final class LedgerPostingRules
         // reaches here could tell the two apart.
         if (!$moved->isEqualTo($transaction->amountPerSide()->multipliedBy(2))) {
             throw new LogicException('The journal entry total does not match the transaction amount.');
+        }
+    }
+
+    /**
+     * Every amount must read back from storage as it was written, or the entry
+     * would be recorded and the ledger could never be loaded again; see
+     * {@see PayloadValues::readsBack()}.
+     */
+    public static function assertAmountsReadBack(JournalEntry $entry): void
+    {
+        foreach ($entry->lines as $line) {
+            if (!PayloadValues::readsBack($line->amount)) {
+                throw new LogicException(
+                    "The journal entry posts {$line->amount}, which would not read back from storage as the same "
+                    . 'amount. Use the ISO currency at its standard number of decimals.',
+                );
+            }
         }
     }
 

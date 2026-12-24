@@ -21,6 +21,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psl\Collection\Vector;
 use Psl\Type\Exception\CoercionException;
+use Psl\Vec;
 use ValueError;
 
 #[CoversClass(LedgerPayload::class)]
@@ -91,7 +92,7 @@ final class LedgerPayloadTest extends TestCase
     {
         $this->expectException(ValueError::class);
 
-        LedgerPayload::accountReferenceFrom(['type' => 'equity', 'code' => 'capital']);
+        LedgerPayload::accountReferenceFrom(['type' => 'mystery', 'code' => 'capital']);
     }
 
     #[Test]
@@ -218,6 +219,25 @@ final class LedgerPayloadTest extends TestCase
         self::assertTrue($rebuilt->lines->at(0)->isDebit());
         self::assertSame('receivable', $rebuilt->lines->at(0)->account->code);
         self::assertTrue($rebuilt->lines->at(2)->amount->isEqualTo(Money::of('0.01', 'GBP')));
+    }
+
+    #[Test]
+    public function aReversalStoresTheSourceItReversesAfterItsLines(): void
+    {
+        $sale = JournalEntry::of(JournalSource::fromEvent('sale-1'), Instant::of(1_750_000_000), new Vector([
+            JournalLine::debit(new AccountReference(AccountType::Asset, 'receivable'), Money::of('5.00', 'GBP')),
+            JournalLine::credit(new AccountReference(AccountType::Income, 'sales'), Money::of('5.00', 'GBP')),
+        ]));
+        $reversal = $sale->reversedAs(JournalSource::fromEvent('sale-1:reversed'), Instant::of(1_750_000_100));
+
+        self::assertSame(['source', 'occurred_at', 'lines'], Vec\keys(LedgerPayload::journalEntry($sale)));
+
+        $stored = LedgerPayload::journalEntry($reversal);
+
+        self::assertSame(['source', 'occurred_at', 'lines', 'reverses'], Vec\keys($stored));
+        self::assertSame(['type' => 'event', 'reference' => 'sale-1'], $stored['reverses'] ?? null);
+        self::assertEquals($sale->source, LedgerPayload::journalEntryFrom($stored)->reverses);
+        self::assertNull(LedgerPayload::journalEntryFrom(LedgerPayload::journalEntry($sale))->reverses);
     }
 
     #[Test]

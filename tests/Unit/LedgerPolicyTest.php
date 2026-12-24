@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JoelButcher\Ledger\Tests\Unit;
 
 use Brick\DateTime\Instant;
+use Brick\Money\Currency;
 use Brick\Money\Money;
 use JoelButcher\Ledger\Contracts\AccountingPeriod;
 use JoelButcher\Ledger\Contracts\AccountReference;
@@ -14,6 +15,7 @@ use JoelButcher\Ledger\Contracts\JournalLine;
 use JoelButcher\Ledger\Contracts\JournalSource;
 use JoelButcher\Ledger\Contracts\PostedTransaction;
 use JoelButcher\Ledger\Contracts\Provenance;
+use JoelButcher\Ledger\Contracts\SourceAlreadyPosted;
 use JoelButcher\Ledger\Contracts\TransactionId;
 use JoelButcher\Ledger\Contracts\TransactionType;
 use JoelButcher\Ledger\Contracts\UnsupportedTransactionType;
@@ -30,6 +32,7 @@ use Psl\Collection\Vector;
 use Psl\Str;
 
 #[CoversClass(LedgerPolicy::class)]
+#[CoversClass(SourceAlreadyPosted::class)]
 final class LedgerPolicyTest extends TestCase
 {
     protected function setUp(): void
@@ -67,27 +70,17 @@ final class LedgerPolicyTest extends TestCase
     #[Test]
     public function aTransactionThatMatchesAndIsUnrecordedCanBeRecorded(): void
     {
-        LedgerPolicy::assertCanRecordTransaction(
-            $this->transaction(),
-            $this->matchingEntry(),
-            false,
-            'transaction:txn-1',
-        );
+        LedgerPolicy::assertCanRecordTransaction($this->transaction(), $this->matchingEntry(), false);
         $this->expectNotToPerformAssertions();
     }
 
     #[Test]
     public function aTransactionWhoseSourceIsAlreadyRecordedIsRejected(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(SourceAlreadyPosted::class);
         $this->expectExceptionMessage('A journal entry for source transaction:txn-1 has already been recorded.');
 
-        LedgerPolicy::assertCanRecordTransaction(
-            $this->transaction(),
-            $this->matchingEntry(),
-            true,
-            'transaction:txn-1',
-        );
+        LedgerPolicy::assertCanRecordTransaction($this->transaction(), $this->matchingEntry(), true);
     }
 
     /**
@@ -105,7 +98,6 @@ final class LedgerPolicyTest extends TestCase
             $this->transaction(new NamedType('never_registered')),
             $this->matchingEntry(),
             false,
-            'transaction:txn-1',
         );
     }
 
@@ -123,7 +115,6 @@ final class LedgerPolicyTest extends TestCase
             $this->transaction(new NamedType('test_transfer')),
             $this->matchingEntry(),
             false,
-            'transaction:txn-1',
         );
     }
 
@@ -137,12 +128,7 @@ final class LedgerPolicyTest extends TestCase
         $this->expectException(UnsupportedTransactionType::class);
         $this->expectExceptionMessage('it does not support ' . PostedTransaction::class);
 
-        LedgerPolicy::assertCanRecordTransaction(
-            $this->transaction(new MemoTransfer()),
-            $this->matchingEntry(),
-            false,
-            'transaction:txn-1',
-        );
+        LedgerPolicy::assertCanRecordTransaction($this->transaction(new MemoTransfer()), $this->matchingEntry(), false);
     }
 
     #[Test]
@@ -150,7 +136,7 @@ final class LedgerPolicyTest extends TestCase
     {
         $source = JournalSource::fromEvent('acme.sale.agreed:sale-1');
 
-        LedgerPolicy::assertCanRecordEntry($source, $this->entry($source), false, 'event:acme.sale.agreed:sale-1');
+        LedgerPolicy::assertCanRecordEntry($source, $this->entry($source), false);
         $this->expectNotToPerformAssertions();
     }
 
@@ -159,12 +145,12 @@ final class LedgerPolicyTest extends TestCase
     {
         $source = JournalSource::fromEvent('acme.sale.agreed:sale-1');
 
-        $this->expectException(LogicException::class);
+        $this->expectException(SourceAlreadyPosted::class);
         $this->expectExceptionMessage(
             'A journal entry for source event:acme.sale.agreed:sale-1 has already been recorded.',
         );
 
-        LedgerPolicy::assertCanRecordEntry($source, $this->entry($source), true, 'event:acme.sale.agreed:sale-1');
+        LedgerPolicy::assertCanRecordEntry($source, $this->entry($source), true);
     }
 
     #[Test]
@@ -178,7 +164,6 @@ final class LedgerPolicyTest extends TestCase
             $this->transaction(),
             $this->entry(JournalSource::fromTransaction(TransactionId::fromString('txn-2'))),
             false,
-            'transaction:txn-1',
         );
     }
 
@@ -190,7 +175,35 @@ final class LedgerPolicyTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('Transaction-backed entries must be recorded through recordTransaction().');
 
-        LedgerPolicy::assertCanRecordEntry($source, $this->entry($source), false, 'transaction:txn-1');
+        LedgerPolicy::assertCanRecordEntry($source, $this->entry($source), false);
+    }
+
+    /**
+     * The transaction itself stores correctly, so only the check on the entry's own
+     * amounts can refuse it.
+     */
+    #[Test]
+    public function aTransactionWhoseEntryWouldNotReadBackIsRefused(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The journal entry posts GBP 42.0000, which would not read back');
+
+        LedgerPolicy::assertCanRecordTransaction(
+            $this->transaction(),
+            $this->fourDecimalEntry(JournalSource::fromTransaction(TransactionId::fromString('txn-1'))),
+            false,
+        );
+    }
+
+    #[Test]
+    public function anEventBackedEntryThatWouldNotReadBackIsRefused(): void
+    {
+        $source = JournalSource::fromEvent('acme.sale.agreed:sale-1');
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The journal entry posts GBP 42.0000, which would not read back');
+
+        LedgerPolicy::assertCanRecordEntry($source, $this->fourDecimalEntry($source), false);
     }
 
     #[Test]
@@ -335,6 +348,16 @@ final class LedgerPolicyTest extends TestCase
         return JournalEntry::of($source, $occurredAt ?? Instant::of(1_750_000_000), new Vector([
             JournalLine::debit(new AccountReference(AccountType::Asset, 'receivable'), Money::of('42.00', 'GBP')),
             JournalLine::credit(new AccountReference(AccountType::Income, 'revenue'), Money::of('42.00', 'GBP')),
+        ]));
+    }
+
+    private function fourDecimalEntry(JournalSource $source): JournalEntry
+    {
+        $amount = Money::of('42.00', new Currency('GBP', 826, 'Pound Sterling', 4));
+
+        return JournalEntry::of($source, Instant::of(1_750_000_000), new Vector([
+            JournalLine::debit(new AccountReference(AccountType::Asset, 'receivable'), $amount),
+            JournalLine::credit(new AccountReference(AccountType::Income, 'revenue'), $amount),
         ]));
     }
 

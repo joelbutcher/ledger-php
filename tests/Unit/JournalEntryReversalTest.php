@@ -54,6 +54,36 @@ final class JournalEntryReversalTest extends TestCase
     }
 
     #[Test]
+    public function aReversalNamesTheEntryItReverses(): void
+    {
+        $sale = $this->sale();
+        $reversal = $sale->reversedAs(JournalSource::fromEvent('sale-1.cancelled'), Instant::of(1_750_000_500));
+
+        self::assertNull($sale->reverses);
+        self::assertEquals(JournalSource::fromEvent('sale-1.agreed'), $reversal->reverses);
+    }
+
+    /**
+     * A partial correction is not a mirror image, so it is built by hand, and it
+     * can carry the same link.
+     */
+    #[Test]
+    public function anEntryBuiltByHandMayNameTheEntryItReverses(): void
+    {
+        $partial = JournalEntry::of(
+            JournalSource::fromEvent('sale-1.part_cancelled'),
+            Instant::of(1_750_000_500),
+            new Vector([
+                JournalLine::debit($this->account('revenue', AccountType::Income), $this->gbp('10.00')),
+                JournalLine::credit($this->account('receivable', AccountType::Asset), $this->gbp('10.00')),
+            ]),
+            $this->sale()->source,
+        );
+
+        self::assertEquals(JournalSource::fromEvent('sale-1.agreed'), $partial->reverses);
+    }
+
+    #[Test]
     public function reversingTwiceReturnsToTheOriginalPosting(): void
     {
         $original = $this->sale();

@@ -23,15 +23,18 @@ other packages can build on it.
 - `Infra\Ledger`, the event-sourced ledger aggregate, behind `Contracts\LedgerAggregateRoot`:
   `recordTransaction()`, `recordEntry()` and `closePeriod()`.
 - Journal entries that balance per currency (`JournalEntry::of()`, `JournalLine`, `JournalSource`),
-  reversal with `reversedAs()`, and accounts opened on first use with a type they keep
+  reversal with `reversedAs()`, which stores the source it reverses, and accounts opened on first use with a type they keep
   (`AccountReference`, `AccountType`, `AccountCode::dimensioned()`).
+- `SourceAlreadyPosted`, the refusal of a source posted twice, so a consumer can recognise a redelivered
+  message.
 - Accounting periods: a close that only moves forward, and `Err(ClosedAccountingPeriod)` for an
   entry dated inside it.
 - `Contracts\Transaction`, the interface a recorded fact implements, and `PostedTransaction`, the
   ledger's own implementation, stored by `PostedTransactionCodec`.
 - `Contracts\Provenance`, an open `{type, reference}` pair recording what produced a fact.
 - `Core\TransactionTypeRegistry`: transaction-type packages (`TransactionTypePackage`), application
-  types under the `x_` prefix, retired types that are still read but never recorded, and a codec per wire name (`TransactionCodec`).
+  types under the `x_` prefix, retired types that are still read but never recorded, and a codec per wire
+  name (`TransactionCodec`), checked to read back what it writes before anything is recorded.
 - Stored names under a prefix you choose: `LedgerEventNames::under()`,
   `LedgerIdentifierNames::under()`, `LedgerAggregateRootNames::under()`, and
   `LedgerClassNames::map()` / `inflector()`.

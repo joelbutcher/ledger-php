@@ -133,6 +133,9 @@ final class LedgerPayload
     }
 
     /**
+     * `reverses` is written only for a reversal, so every other entry keeps the
+     * shape it has always had.
+     *
      * @return array{
      *     source: array{type: non-empty-string, reference: non-empty-string},
      *     occurred_at: array{second: int, nano: int},
@@ -141,26 +144,35 @@ final class LedgerPayload
      *         amount: array{amount: non-empty-string, currency: non-empty-string},
      *         side: non-empty-string,
      *     }>,
+     *     reverses?: array{type: non-empty-string, reference: non-empty-string},
      * }
      */
     public static function journalEntry(JournalEntry $entry): array
     {
-        return [
+        $payload = [
             'source' => self::journalSource($entry->source),
             'occurred_at' => PayloadValues::instant($entry->occurredAt),
             'lines' => Vec\map($entry->lines, static fn(JournalLine $line): array => self::journalLine($line)),
         ];
+
+        if ($entry->reverses !== null) {
+            $payload['reverses'] = self::journalSource($entry->reverses);
+        }
+
+        return $payload;
     }
 
     public static function journalEntryFrom(mixed $payload): JournalEntry
     {
         $data = self::fields($payload);
         $lines = Type\vec(Type\mixed())->coerce($data['lines'] ?? null);
+        $reverses = $data['reverses'] ?? null;
 
         return JournalEntry::of(
             self::journalSourceFrom($data['source'] ?? null),
             PayloadValues::instantFrom($data['occurred_at'] ?? null),
             new Vector(Vec\map($lines, static fn(mixed $line): JournalLine => self::journalLineFrom($line))),
+            $reverses === null ? null : self::journalSourceFrom($reverses),
         );
     }
 

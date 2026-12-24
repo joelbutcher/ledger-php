@@ -77,7 +77,8 @@ self::assertSame(
 );
 ```
 
-Then prove the round trip: serialize a `TransactionRecorded` through EventSauce's
+The ledger refuses to record a fact its codec does not read back, but only when one is recorded, so prove
+the round trip in a test too: serialize a `TransactionRecorded` through EventSauce's
 `ConstructingMessageSerializer` with `LedgerClassNames::inflector()`, unserialize it, and compare the
 fact. Once a version is released, keep a stored payload from it as a fixture, and require every later
 version to read it.

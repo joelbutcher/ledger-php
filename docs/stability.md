@@ -16,12 +16,12 @@ The ledger owns the format of these strings. The prefix is yours (see
 |---|---|
 | Event names | `{p}.ledger.transaction_recorded`, `{p}.ledger.account_opened`, `{p}.ledger.journal_entry_posted`, `{p}.ledger.accounting_period_closed` |
 | Id-type and aggregate-root names | `{p}.ledger_id`, `{p}.ledger` |
-| `AccountType` values | `asset`, `liability`, `income`, `expense`, `contra_income` |
+| `AccountType` values | `asset`, `liability`, `income`, `expense`, `contra_income`, `equity` |
 | `JournalSide` values | `debit`, `credit` |
 | `JournalSourceType` values | `transaction`, `event` |
 | Account-code dimension format | `{role}:{dimension}` (`AccountCode::dimensioned()`) |
 | `AccountOpened` payload | `{"type", "code"}` |
-| `JournalEntryPosted` payload | `{"source": {"type", "reference"}, "occurred_at", "lines": [{"account": {"type", "code"}, "amount", "side"}]}` |
+| `JournalEntryPosted` payload | `{"source": {"type", "reference"}, "occurred_at", "lines": [{"account": {"type", "code"}, "amount", "side"}]}`, then `"reverses": {"type", "reference"}` on a reversal only |
 | `AccountingPeriodClosed` payload | `{"label", "closes_at"}` |
 | `TransactionRecorded` payload | the key `type` holds the wire name and selects the codec; every other key belongs to that codec |
 | `Provenance` | `{"type", "reference"}` |

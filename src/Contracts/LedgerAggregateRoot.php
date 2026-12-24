@@ -26,10 +26,12 @@ interface LedgerAggregateRoot extends AggregateRoot
      * opening any not-yet-seen accounts first.
      *
      * Throws `LogicException` when the entry does not post exactly this transaction
-     * (its source, timestamp, currency and per-side amount) or the transaction is
-     * already recorded, and {@see UnsupportedTransactionType} when its type is not
-     * registered or its codec refuses it. All of these are broken wiring, not
+     * (its source, timestamp, currency and per-side amount) or moves an amount that
+     * would not read back from storage, and {@see UnsupportedTransactionType} when its
+     * type is not registered or its codec refuses it. These are broken wiring, not
      * outcomes to handle.
+     *
+     * @throws SourceAlreadyPosted when the transaction is already recorded, as it is when a message is redelivered
      *
      * @return Result<JournalSource, ClosedAccountingPeriod> `Ok` with the source the
      *         posting is recorded under — the ledger's dedup key for it, returned
@@ -43,6 +45,8 @@ interface LedgerAggregateRoot extends AggregateRoot
      * Record a balanced entry backed by a domain event rather than a transaction
      * fact, such as a sale being agreed. The entry must carry `$source`, and a
      * transaction source is refused: those go through {@see recordTransaction()}.
+     *
+     * @throws SourceAlreadyPosted when an entry is already posted for `$source`
      *
      * @return Result<JournalSource, ClosedAccountingPeriod>
      */

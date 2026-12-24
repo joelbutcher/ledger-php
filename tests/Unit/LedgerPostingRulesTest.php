@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JoelButcher\Ledger\Tests\Unit;
 
 use Brick\DateTime\Instant;
+use Brick\Money\Currency;
 use Brick\Money\Money;
 use JoelButcher\Ledger\Contracts\AccountingPeriod;
 use JoelButcher\Ledger\Contracts\AccountReference;
@@ -287,6 +288,40 @@ final class LedgerPostingRulesTest extends TestCase
                 JournalLine::credit($this->revenue(), Money::of('42.00', 'GBP')),
             ]),
         );
+    }
+
+    // --- amounts read back from storage ---
+
+    #[Test]
+    public function anEntryAtTheStandardScaleOfEachCurrencyReadsBack(): void
+    {
+        LedgerPostingRules::assertAmountsReadBack($this->entry(JournalSource::fromEvent('sale-1'), [
+            JournalLine::debit($this->receivable(), Money::of('42.00', 'GBP')),
+            JournalLine::credit($this->revenue(), Money::of('42.00', 'GBP')),
+            JournalLine::debit($this->receivable(), Money::of('500', 'JPY')),
+            JournalLine::credit($this->revenue(), Money::of('500', 'JPY')),
+        ]));
+        $this->expectNotToPerformAssertions();
+    }
+
+    #[Test]
+    public function anEntryWithOneAmountThatWouldNotReadBackIsRefused(): void
+    {
+        $amount = Money::of('1.2345', new Currency('GBP', 826, 'Pound Sterling', 4));
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage(
+            'The journal entry posts GBP 1.2345, which would not read back from storage as the same amount. '
+            . 'Use the ISO currency at its standard number of decimals.',
+        );
+
+        // The sound line comes first, so the check must look past it.
+        LedgerPostingRules::assertAmountsReadBack($this->entry(JournalSource::fromEvent('sale-1'), [
+            JournalLine::debit($this->receivable(), Money::of('5.00', 'EUR')),
+            JournalLine::credit($this->revenue(), Money::of('5.00', 'EUR')),
+            JournalLine::debit($this->receivable(), $amount),
+            JournalLine::credit($this->revenue(), $amount),
+        ]));
     }
 
     private function transaction(): PostedTransaction

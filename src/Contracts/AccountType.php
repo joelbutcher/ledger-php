@@ -12,6 +12,9 @@ namespace JoelButcher\Ledger\Contracts;
  * `ContraIncome` covers accounts that reduce income (returns, write-downs,
  * discounts given after the fact); it is modelled distinctly from `Expense` so
  * income-net-of-reductions reporting falls out of the chart without inference.
+ *
+ * `Equity` is what the owners have put in or left in: capital, retained earnings
+ * and the other side of opening balances.
  */
 enum AccountType: string
 {
@@ -20,4 +23,5 @@ enum AccountType: string
     case Income = 'income';
     case Expense = 'expense';
     case ContraIncome = 'contra_income';
+    case Equity = 'equity';
 }

@@ -16,6 +16,7 @@ use JoelButcher\Ledger\Core\PostedTransactionCodec;
 use JoelButcher\Ledger\Core\TransactionTypeRegistry;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\AnotherPackage;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\FixturePackage;
+use JoelButcher\Ledger\Tests\Contract\Fixtures\ForgetfulCodec;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\MemoCodec;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\MemoTransaction;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\MemoTransfer;
@@ -26,6 +27,7 @@ use JoelButcher\Ledger\Tests\Contract\Fixtures\OtherNamedType;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\RetiredTransfer;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Transfer;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\TransferReversal;
+use JoelButcher\Ledger\Tests\Contract\Fixtures\UnreadableCodec;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -56,6 +58,17 @@ final class TransactionTypeRegistryTest extends TestCase
     }
 
     // --- reading ---------------------------------------------------------------
+
+    private static function memo(string $memo): MemoTransaction
+    {
+        return new MemoTransaction(
+            TransactionId::fromString('txn-9'),
+            new MemoTransfer(),
+            Money::of('3.00', 'GBP'),
+            $memo,
+            Instant::of(1_750_000_000),
+        );
+    }
 
     #[Test]
     public function anEmptyRegistryKnowsNoName(): void
@@ -181,6 +194,46 @@ final class TransactionTypeRegistryTest extends TestCase
                     Instant::of(1_750_000_000),
                 ),
             );
+    }
+
+    /**
+     * Such a fact would be stored without complaint, and the ledger would then fail
+     * to load.
+     */
+    #[Test]
+    public function aFactItsCodecCannotReadBackIsNotRecordable(): void
+    {
+        $registry = TransactionTypeRegistry::empty()->withApplication(new UnreadableCodec(), new MemoTransfer());
+
+        try {
+            $registry->assertRecordable(self::memo('a memo'));
+            self::fail('A fact its codec cannot read back must be refused.');
+        } catch (UnsupportedTransactionType $refusal) {
+            self::assertSame(
+                'The codec '
+                . UnreadableCodec::class
+                . ' registered for the transaction type wire name "x_memo_transfer" cannot store the fact: it cannot '
+                . 'read back the payload it wrote (decode() is not written yet).',
+                $refusal->getMessage(),
+            );
+            self::assertSame('decode() is not written yet', $refusal->getPrevious()?->getMessage());
+        }
+    }
+
+    #[Test]
+    public function aFactItsCodecReadsBackDifferentlyIsNotRecordable(): void
+    {
+        $this->expectException(UnsupportedTransactionType::class);
+        $this->expectExceptionMessage(
+            'The codec '
+            . ForgetfulCodec::class
+            . ' registered for the transaction type wire name "x_memo_transfer" cannot store the fact: the fact it '
+            . 'reads back encodes to a different payload, so replay would change it.',
+        );
+
+        TransactionTypeRegistry::empty()
+            ->withApplication(new ForgetfulCodec(), new MemoTransfer())
+            ->assertRecordable(self::memo('a memo'));
     }
 
     #[Test]
@@ -601,7 +654,7 @@ final class TransactionTypeRegistryTest extends TestCase
             ->withPackage(new AnotherPackage('acme/two', [new NamedType('test_c')]));
     }
 
-    // --- rule 5: registration only adds ------------------------------------------------------
+    // --- registration only adds, and rule 5: one codec per type ------------------------------------------------------
 
     #[Test]
     public function registeringTheSamePackageTwiceChangesNothing(): void
@@ -620,6 +673,40 @@ final class TransactionTypeRegistryTest extends TestCase
 
         self::assertEquals($once, $twice);
         self::assertSame('application', $twice->ownerOf('x_memo_transfer'));
+    }
+
+    /**
+     * Keeping the first codec without a word would leave the second registrant to
+     * discover from stored payloads that theirs was never used.
+     */
+    #[Test]
+    public function aRegisteredTypeMayNotBeRegisteredAgainWithAnotherCodec(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'Transaction type '
+            . Transfer::class
+            . ' is already stored by '
+            . PostedTransactionCodec::class
+            . ' (registered by '
+            . FixturePackage::NAME
+            . '), so acme/late cannot register it with '
+            . MemoCodec::class
+            . '.',
+        );
+
+        self::fixtures()->withPackage(new AnotherPackage('acme/late', [new Transfer()], [], new MemoCodec()));
+    }
+
+    #[Test]
+    public function aRetiredTypeMayNotBeRetiredAgainWithAnotherCodec(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'Transaction type ' . RetiredTransfer::class . ' is already stored by ' . PostedTransactionCodec::class,
+        );
+
+        self::fixtures()->withPackage(new AnotherPackage('acme/late', [], [new RetiredTransfer()], new MemoCodec()));
     }
 
     #[Test]

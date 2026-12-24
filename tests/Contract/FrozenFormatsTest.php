@@ -248,7 +248,7 @@ final class FrozenFormatsTest extends TestCase
     public function theEnumValuesArePinned(): void
     {
         self::assertSame(
-            ['asset', 'liability', 'income', 'expense', 'contra_income'],
+            ['asset', 'liability', 'income', 'expense', 'contra_income', 'equity'],
             Vec\map(AccountType::cases(), static fn(AccountType $type): string => $type->value),
         );
         self::assertSame(
@@ -306,6 +306,30 @@ final class FrozenFormatsTest extends TestCase
         ));
         self::assertSame('{"label":"2026-01","closes_at":{"second":1769904000,"nano":0}}', json_encode(
             new AccountingPeriodClosed(new AccountingPeriod('2026-01', Instant::of(1_769_904_000)))->toPayload(),
+            JSON_THROW_ON_ERROR,
+        ));
+    }
+
+    /**
+     * `reverses` comes last and only on a reversal: the entry pinned above has no
+     * such key, and entries stored before it existed read back without one.
+     */
+    #[Test]
+    public function theReversalPayloadIsPinned(): void
+    {
+        $capital = new AccountReference(AccountType::Equity, 'capital');
+        $entry = JournalEntry::of(JournalSource::fromEvent('capital:1'), Instant::of(1_750_000_000), new Vector([
+            JournalLine::debit(new AccountReference(AccountType::Asset, 'cash'), Money::of('3.00', 'GBP')),
+            JournalLine::credit($capital, Money::of('3.00', 'GBP')),
+        ]));
+        $reversal = $entry->reversedAs(JournalSource::fromEvent('capital:1:reversed'), Instant::of(1_750_000_001));
+
+        self::assertSame('{"source":{"type":"event","reference":"capital:1:reversed"},'
+        . '"occurred_at":{"second":1750000001,"nano":0},'
+        . '"lines":[{"account":{"type":"asset","code":"cash"},"amount":{"amount":"3.00","currency":"GBP"},"side":"credit"},'
+        . '{"account":{"type":"equity","code":"capital"},"amount":{"amount":"3.00","currency":"GBP"},"side":"debit"}],'
+        . '"reverses":{"type":"event","reference":"capital:1"}}', json_encode(
+            new JournalEntryPosted($reversal)->toPayload(),
             JSON_THROW_ON_ERROR,
         ));
     }

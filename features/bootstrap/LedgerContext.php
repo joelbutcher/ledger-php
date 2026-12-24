@@ -183,6 +183,16 @@ final class LedgerContext implements Context
         }
     }
 
+    #[Then('the entry names :reference as the entry it reverses')]
+    public function theEntryNamesTheEntryItReverses(string $reference): void
+    {
+        $reverses = $this->postedEntry()->reverses;
+
+        if ($reverses === null || !$reverses->equals(JournalSource::fromEvent(self::nonEmpty($reference)))) {
+            throw new RuntimeException('The entry reverses ' . ($reverses->reference ?? 'nothing') . '.');
+        }
+    }
+
     #[Then('the ledger refuses the entry with :message')]
     public function theLedgerRefusesTheEntryWith(string $message): void
     {

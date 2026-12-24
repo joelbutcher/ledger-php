@@ -55,12 +55,7 @@ final class Ledger implements LedgerAggregateRoot
 
     public function recordTransaction(Transaction $transaction, JournalEntry $entry): Result
     {
-        LedgerPolicy::assertCanRecordTransaction(
-            $transaction,
-            $entry,
-            $this->alreadyRecorded($entry->source),
-            $this->sourceKey($entry->source),
-        );
+        LedgerPolicy::assertCanRecordTransaction($transaction, $entry, $this->alreadyRecorded($entry->source));
 
         $refusal = LedgerPostingRules::periodRefusal($entry->occurredAt, $this->closedThrough);
 
@@ -78,7 +73,7 @@ final class Ledger implements LedgerAggregateRoot
 
     public function recordEntry(JournalSource $source, JournalEntry $entry): Result
     {
-        LedgerPolicy::assertCanRecordEntry($source, $entry, $this->alreadyRecorded($source), $this->sourceKey($source));
+        LedgerPolicy::assertCanRecordEntry($source, $entry, $this->alreadyRecorded($source));
 
         $refusal = LedgerPostingRules::periodRefusal($entry->occurredAt, $this->closedThrough);
 

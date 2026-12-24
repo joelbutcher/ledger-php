@@ -16,6 +16,7 @@ use Psl\Json\Exception\EncodeException;
 use Psl\Regex;
 use Psl\Str;
 use Psl\Type;
+use Throwable;
 
 /**
  * The registry the ledger records against and replay reads through: which
@@ -35,7 +36,8 @@ use Psl\Type;
  * 2. package names never start with {@see APPLICATION_PREFIX}, and application
  *    names always do, so the two can never collide;
  * 3. no one may register a name any package has retired;
- * 4. one class maps to one name, and one name to one class.
+ * 4. one class maps to one name, and one name to one class;
+ * 5. a type registered again names the same codec class it was registered with.
  *
  * Retiring a type stops new facts of it from being recorded. It does not stop
  * replay: facts already stored under it are read through its package's codec, as
@@ -47,8 +49,8 @@ use Psl\Type;
  * read back as the same type.
  *
  * It guards the write side as well as the read side: {@see assertRecordable()}
- * confirms a fact would replay as itself, and that its codec can store it,
- * before anything is recorded.
+ * confirms a fact would replay as itself, and that its codec can store it and
+ * read it back, before anything is recorded.
  *
  * EventSauce rebuilds events through a static `fromPayload()`, so the registry
  * replay reads through has to be reachable from there: that is
@@ -128,8 +130,8 @@ final class TransactionTypeRegistry
      * A registry holding this one's names plus the package's.
      *
      * @throws InvalidArgumentException on a malformed name, a name starting with {@see APPLICATION_PREFIX}, a
-     *     retired name, a name registered to another class, a class registered under another name, or a retired
-     *     type whose name is already registered (programmer error)
+     *     retired name, a name registered to another class, a class registered under another name, a type already
+     *     registered with another codec, or a retired type whose name is already registered (programmer error)
      */
     public function withPackage(TransactionTypePackage $package): self
     {
@@ -142,7 +144,8 @@ final class TransactionTypeRegistry
      * {@see APPLICATION_PREFIX}.
      *
      * @throws InvalidArgumentException on a malformed name, a name without the prefix, a retired name, a name
-     *     registered to another class or a class registered under another name (programmer error)
+     *     registered to another class, a class registered under another name, or a type already registered with
+     *     another codec (programmer error)
      */
     public function withApplication(TransactionCodec $codec, TransactionType ...$types): self
     {
@@ -205,6 +208,11 @@ final class TransactionTypeRegistry
      * JSON. Some event stores write an empty payload when JSON encoding fails, and
      * one such row makes the whole ledger unreadable.
      *
+     * So does a payload its own codec cannot read. The payload is therefore read
+     * back as a store would return it, and the fact that comes out must encode to
+     * the same payload: a codec that throws, drops a key or changes a value is
+     * refused here, while the fact is still only in memory.
+     *
      * The ledger calls this before it records anything, so a refused fact leaves
      * nothing recorded. It runs the whole {@see encode()} and discards the result:
      * the same encode runs again when the fact is serialized, but by then the
@@ -212,8 +220,8 @@ final class TransactionTypeRegistry
      * whose state and version moved for a fact that can never be saved.
      *
      * @throws UnsupportedTransactionType when the type is retired, unregistered or registered to another class, the
-     *     codec does not support the fact, or the codec writes a `type` other than the wire name or a payload that
-     *     JSON cannot hold (programmer error)
+     *     codec does not support the fact, or the codec writes a `type` other than the wire name, a payload that
+     *     JSON cannot hold, or one it does not read back as the same fact (programmer error)
      */
     public function assertRecordable(Transaction $transaction): void
     {
@@ -228,12 +236,33 @@ final class TransactionTypeRegistry
         $payload = $this->encode($transaction);
 
         try {
-            Json\encode($payload);
+            $stored = Json\encode($payload);
         } catch (EncodeException $exception) {
             throw UnsupportedTransactionType::codecRefuses(
                 $this->codecs[$wireName]::class,
                 $wireName,
                 'it wrote a payload that cannot be stored as JSON (' . $exception->getMessage() . ')',
+                $exception,
+            );
+        }
+
+        try {
+            $readBack = Json\encode($this->encode($this->decode(Json\decode($stored))));
+        } catch (Throwable $exception) {
+            throw UnsupportedTransactionType::codecRefuses(
+                $this->codecs[$wireName]::class,
+                $wireName,
+                'it cannot read back the payload it wrote (' . $exception->getMessage() . ')',
+                $exception,
+            );
+        }
+
+        // The payloads stay out of the message: it ends up in logs, and they hold the fact.
+        if ($readBack !== $stored) {
+            throw UnsupportedTransactionType::codecRefuses(
+                $this->codecs[$wireName]::class,
+                $wireName,
+                'the fact it reads back encodes to a different payload, so replay would change it',
             );
         }
     }
@@ -341,6 +370,8 @@ final class TransactionTypeRegistry
 
             // Retiring the same type again changes nothing: the first package keeps it.
             if ($holder !== null && $holder::class === $class && Iter\contains_key($retired, $name)) {
+                self::assertSameCodec($codecs[$name], $codec, $class, $owners[$name], $owner);
+
                 continue;
             }
 
@@ -402,6 +433,8 @@ final class TransactionTypeRegistry
                     );
                 }
 
+                self::assertSameCodec($codecs[$name], $codec, $class, $owners[$name], $owner);
+
                 $listed[] = $name;
 
                 continue;
@@ -424,6 +457,34 @@ final class TransactionTypeRegistry
         }
 
         return new self($byName, $codecs, $owners, $retired);
+    }
+
+    /**
+     * Only one codec can store a type, so a second registration naming another
+     * would be ignored without a word, and its author would find out from what
+     * was stored. The classes are compared, not the objects: a boot that runs
+     * twice builds a new codec each time.
+     *
+     * @param class-string<TransactionType> $class
+     *
+     * @throws InvalidArgumentException when the codecs are of different classes
+     */
+    private static function assertSameCodec(
+        TransactionCodec $registered,
+        TransactionCodec $incoming,
+        string $class,
+        string $registeredBy,
+        string $owner,
+    ): void {
+        if ($registered::class !== $incoming::class) {
+            throw new InvalidArgumentException(
+                "Transaction type {$class} is already stored by "
+                . $registered::class
+                . " (registered by {$registeredBy}), so {$owner} cannot register it with "
+                . $incoming::class
+                . '.',
+            );
+        }
     }
 
     /**

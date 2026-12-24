@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JoelButcher\Ledger\Tests\Contract;
 
 use Brick\DateTime\Instant;
+use Brick\Money\Currency;
 use Brick\Money\Money;
 use EventSauce\EventSourcing\EventSourcedAggregateRootRepository;
 use EventSauce\EventSourcing\InMemoryMessageRepository;
@@ -18,6 +19,7 @@ use JoelButcher\Ledger\Contracts\JournalSource;
 use JoelButcher\Ledger\Contracts\LedgerAggregateRoot;
 use JoelButcher\Ledger\Contracts\LedgerId;
 use JoelButcher\Ledger\Contracts\PostedTransaction;
+use JoelButcher\Ledger\Contracts\SourceAlreadyPosted;
 use JoelButcher\Ledger\Contracts\Transaction;
 use JoelButcher\Ledger\Contracts\TransactionId;
 use JoelButcher\Ledger\Contracts\UnsupportedTransactionType;
@@ -609,7 +611,64 @@ final class LedgerTest extends TestCase
         self::scenario()
             ->given(...self::saleRecorded('acme.sale.agreed:sale-1'))
             ->when(static fn(Ledger $ledger) => $ledger->recordEntry($source, Books::sale('acme.sale.agreed:sale-1')))
-            ->thenFailsWith(LogicException::class, 'source event:acme.sale.agreed:sale-1 has already been recorded');
+            ->thenFailsWith(
+                SourceAlreadyPosted::class,
+                'source event:acme.sale.agreed:sale-1 has already been recorded',
+            );
+    }
+
+    /**
+     * What a queue consumer does with a redelivered message: it catches this one
+     * refusal and reads which source was taken.
+     */
+    #[Test]
+    public function theRefusalOfARepeatedSourceCarriesTheSource(): void
+    {
+        $source = JournalSource::fromEvent('acme.sale.agreed:sale-1');
+        $ledger = Ledger::open(LedgerId::fromString('ledger-1'));
+        $ledger->recordEntry($source, Books::sale('acme.sale.agreed:sale-1'))->expect('open');
+
+        try {
+            $ledger->recordEntry($source, Books::sale('acme.sale.agreed:sale-1'));
+            self::fail('A source already posted must be refused.');
+        } catch (SourceAlreadyPosted $refusal) {
+            self::assertTrue($refusal->source->equals($source));
+        }
+    }
+
+    /**
+     * Stored, this entry would leave a ledger that cannot be loaded.
+     */
+    #[Test]
+    public function anEntryInACurrencyWithACustomScaleRecordsNothing(): void
+    {
+        $amount = Money::of('1.2345', new Currency('GBP', 826, 'Pound Sterling', 4));
+        $source = JournalSource::fromEvent('sale:odd');
+        $entry = JournalEntry::of($source, Instant::of(self::AT), new Vector([
+            JournalLine::debit(Books::receivable(), $amount),
+            JournalLine::credit(Books::sales(), $amount),
+        ]));
+
+        self::scenario()
+            ->when(static fn(Ledger $ledger) => $ledger->recordEntry($source, $entry))
+            ->thenFailsWith(LogicException::class, 'would not read back from storage');
+    }
+
+    #[Test]
+    public function aStoredReversalStillNamesTheEntryItReverses(): void
+    {
+        $sale = Books::sale('sale:1');
+        $reversal = $sale->reversedAs(JournalSource::fromEvent('sale:1:reversed'), Instant::of(self::AT));
+
+        self::scenario()
+            ->given(...self::saleRecorded('sale:1'))
+            ->when(static fn(Ledger $ledger) => $ledger->recordEntry($reversal->source, $reversal))
+            ->then(new JournalEntryPosted($reversal));
+
+        self::assertEquals(
+            $sale->source,
+            JournalEntryPosted::fromPayload(new JournalEntryPosted($reversal)->toPayload())->entry->reverses,
+        );
     }
 
     /**

@@ -10,6 +10,7 @@ use JoelButcher\Ledger\Contracts\AccountReference;
 use JoelButcher\Ledger\Contracts\AccountType;
 use JoelButcher\Ledger\Contracts\JournalEntry;
 use JoelButcher\Ledger\Contracts\JournalSource;
+use JoelButcher\Ledger\Contracts\SourceAlreadyPosted;
 use JoelButcher\Ledger\Contracts\Transaction;
 use LogicException;
 
@@ -20,9 +21,10 @@ use LogicException;
  *
  * Every check here is a programmer-error invariant: your posting policy builds
  * the entry and your outbox deduplicates the source, so a mismatched entry or a
- * second recording of the same source means broken wiring. The aggregate derives
- * the source key and the already-recorded flag from its own stream and passes
- * them in.
+ * second recording of the same source means broken wiring. The second recording
+ * has a class of its own, {@see SourceAlreadyPosted}, so a consumer can tell a
+ * redelivered message from the rest. The aggregate derives the already-recorded
+ * flag from its own stream and passes it in.
  *
  * Recording a transaction first asks
  * {@see TransactionTypeRegistry::assertRecordable()} whether its type would
@@ -47,21 +49,18 @@ final class LedgerPolicy
         Transaction $transaction,
         JournalEntry $entry,
         bool $alreadyRecorded,
-        string $sourceKey,
     ): void {
         TransactionTypeRegistry::global()->assertRecordable($transaction);
         LedgerPostingRules::assertPostsTransaction($transaction, $entry);
-        self::assertNotAlreadyRecorded($alreadyRecorded, $sourceKey);
+        LedgerPostingRules::assertAmountsReadBack($entry);
+        self::assertNotAlreadyRecorded($alreadyRecorded, $entry->source);
     }
 
-    public static function assertCanRecordEntry(
-        JournalSource $source,
-        JournalEntry $entry,
-        bool $alreadyRecorded,
-        string $sourceKey,
-    ): void {
+    public static function assertCanRecordEntry(JournalSource $source, JournalEntry $entry, bool $alreadyRecorded): void
+    {
         LedgerPostingRules::assertBacksEventSource($source, $entry);
-        self::assertNotAlreadyRecorded($alreadyRecorded, $sourceKey);
+        LedgerPostingRules::assertAmountsReadBack($entry);
+        self::assertNotAlreadyRecorded($alreadyRecorded, $source);
     }
 
     public static function assertCanClosePeriod(AccountingPeriod $period, ?Instant $closedThrough): void
@@ -120,10 +119,10 @@ final class LedgerPolicy
         }
     }
 
-    private static function assertNotAlreadyRecorded(bool $alreadyRecorded, string $sourceKey): void
+    private static function assertNotAlreadyRecorded(bool $alreadyRecorded, JournalSource $source): void
     {
         if ($alreadyRecorded) {
-            throw new LogicException("A journal entry for source {$sourceKey} has already been recorded.");
+            throw new SourceAlreadyPosted($source);
         }
     }
 }
