@@ -73,9 +73,10 @@ The ledger ships no types. Every type it stores must be registered with
 only ever mean one thing:
 
 - a library registers its types as a **package**, with a name, the codec that stores them, and the
-  names it has retired;
+  types it has retired;
 - an application registers its own types under the `x_` prefix, which no package may use;
-- a retired name can never be registered again, by anyone;
+- a retired type can no longer be recorded, but its stored facts are still read, and its name can never
+  be registered again, by anyone;
 - every name is lower_snake_case.
 
 [Extending](extending.md#registering-a-transaction-type-package) shows both registrations.

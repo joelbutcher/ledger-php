@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace JoelButcher\Ledger\Tests\Contract;
 
 use JoelButcher\Ledger\Contracts\TransactionType;
-use JoelButcher\Ledger\Contracts\UnsupportedTransactionType;
 use JoelButcher\Ledger\Core\TransactionTypeRegistry;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\FixturePackage;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\MemoCodec;
@@ -17,8 +16,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * What registering a package promises, checked through the global registry
- * replay reads: every type a package declares is readable under its own name,
- * none of its retired names is, and registering at boot more than once is
+ * replay reads: every type a package declares, retired or not, is readable under its
+ * own name, and registering at boot more than once is
  * harmless.
  */
 #[CoversNothing]
@@ -59,17 +58,13 @@ final class TransactionTypeRegistrationTest extends TestCase
     }
 
     #[Test]
-    public function everyRetiredNameStaysUnreadable(): void
+    public function everyRetiredTypeStaysReadable(): void
     {
-        foreach (new FixturePackage()->retired() as $name) {
-            self::assertSame(FixturePackage::NAME, TransactionTypeRegistry::global()->ownerOf($name));
+        foreach (new FixturePackage()->retired() as $type) {
+            $registry = TransactionTypeRegistry::global();
 
-            try {
-                TransactionTypeRegistry::global()->named($name);
-                self::fail("The retired name {$name} must not resolve.");
-            } catch (UnsupportedTransactionType $refusal) {
-                self::assertStringContainsString('is retired', $refusal->getMessage());
-            }
+            self::assertSame(FixturePackage::NAME, $registry->ownerOf($type->wireName()));
+            self::assertInstanceOf($type::class, $registry->named($type->wireName()));
         }
     }
 

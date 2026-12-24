@@ -23,7 +23,7 @@ summary. If an example stops working, or starts showing something different, the
 | Script | What it shows | Read with |
 |---|---|---|
 | [`01-post-a-transaction.php`](01-post-a-transaction.php) | Register a type package, record a transaction beside the entry that posts it, store it under the prefix `acme`, close a period, and see a late entry come back as `Err(ClosedAccountingPeriod)` while an unbalanced entry throws. | [Guide](../docs/guide.md) |
-| [`02-register-a-type-package.php`](02-register-a-type-package.php) | A package and an application register their types; the stored payload of a transaction and its replay; an unprefixed application name and a reused retired name refused. | [Extending](../docs/extending.md) |
+| [`02-register-a-type-package.php`](02-register-a-type-package.php) | A package and an application register their types; the stored payload of a transaction and its replay; an unprefixed application name and a reused retired name refused; a retired type's old facts still read back, and a new one refused. | [Extending](../docs/extending.md) |
 
 ## The support directory
 

@@ -23,6 +23,7 @@ use JoelButcher\Ledger\Tests\Contract\Fixtures\MisnamingCodec;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\NamedType;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\NoTypeCodec;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\OtherNamedType;
+use JoelButcher\Ledger\Tests\Contract\Fixtures\RetiredTransfer;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Transfer;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\TransferReversal;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -77,15 +78,12 @@ final class TransactionTypeRegistryTest extends TestCase
     }
 
     #[Test]
-    public function aRetiredNameIsRefusedOnReadWithItsOwnMessage(): void
+    public function aRetiredNameStillResolvesToItsType(): void
     {
-        $this->expectException(UnsupportedTransactionType::class);
-        $this->expectExceptionMessage(
-            'The transaction type wire name "test_retired" is retired. Rewrite the stored fact as the upgrade note '
-            . 'for its removal describes.',
-        );
+        $registry = self::fixtures();
 
-        self::fixtures()->named('test_retired');
+        self::assertInstanceOf(RetiredTransfer::class, $registry->named('test_retired'));
+        self::assertSame('test_retired', $registry->wireNameOf(new RetiredTransfer()));
     }
 
     #[Test]
@@ -144,6 +142,45 @@ final class TransactionTypeRegistryTest extends TestCase
     {
         self::fixtures()->assertRecordable(self::transaction(new Transfer()));
         $this->expectNotToPerformAssertions();
+    }
+
+    #[Test]
+    public function aFactOfARetiredTypeIsNotRecordable(): void
+    {
+        $this->expectException(UnsupportedTransactionType::class);
+        $this->expectExceptionMessage(
+            'Transaction type '
+            . RetiredTransfer::class
+            . ' cannot be recorded: its wire name "test_retired" is retired by '
+            . FixturePackage::NAME
+            . '. Facts already stored under it can still be read.',
+        );
+
+        self::fixtures()->assertRecordable(self::transaction(new RetiredTransfer()));
+    }
+
+    #[Test]
+    public function aFactWhosePayloadJsonCannotHoldIsNotRecordable(): void
+    {
+        $this->expectException(UnsupportedTransactionType::class);
+        $this->expectExceptionMessage(
+            'The codec '
+            . MemoCodec::class
+            . ' registered for the transaction type wire name "x_memo_transfer" cannot store the fact: it wrote a '
+            . 'payload that cannot be stored as JSON (Malformed UTF-8 characters, possibly incorrectly encoded.).',
+        );
+
+        TransactionTypeRegistry::empty()
+            ->withApplication(new MemoCodec(), new MemoTransfer())
+            ->assertRecordable(
+                new MemoTransaction(
+                    TransactionId::fromString('txn-9'),
+                    new MemoTransfer(),
+                    Money::of('3.00', 'GBP'),
+                    "caf\xe9",
+                    Instant::of(1_750_000_000),
+                ),
+            );
     }
 
     #[Test]
@@ -253,12 +290,34 @@ final class TransactionTypeRegistryTest extends TestCase
     }
 
     #[Test]
-    public function decodingARetiredNameIsRefused(): void
+    public function aFactStoredBeforeItsTypeWasRetiredReadsBackAsItWas(): void
     {
-        $this->expectException(UnsupportedTransactionType::class);
-        $this->expectExceptionMessage('"test_retired" is retired');
+        $before = TransactionTypeRegistry::empty()->withPackage(
+            new AnotherPackage('acme/ledger-fixtures', [new RetiredTransfer()]),
+        );
+        $stored = $before->encode(self::transaction(new RetiredTransfer()));
 
-        self::fixtures()->decode(['type' => 'test_retired']);
+        $after = self::fixtures();
+        $replayed = $after->decode($stored);
+
+        self::assertEquals(self::transaction(new RetiredTransfer()), $replayed);
+        self::assertSame($stored, $after->encode($replayed));
+    }
+
+    #[Test]
+    public function aRetiredTypeIsReadThroughTheCodecOfThePackageThatRetiredIt(): void
+    {
+        $registry = self::fixtures()
+            ->withPackage(new AnotherPackage('acme/memos', [], [new NamedType('test_memo')], new MemoCodec()));
+        $memo = new MemoTransaction(
+            TransactionId::fromString('txn-9'),
+            new NamedType('test_memo'),
+            Money::of('3.00', 'GBP'),
+            'a memo',
+            Instant::of(1_750_000_000),
+        );
+
+        self::assertEquals($memo, $registry->decode($registry->encode($memo)));
     }
 
     #[Test]
@@ -343,7 +402,9 @@ final class TransactionTypeRegistryTest extends TestCase
             "Retired wire name \"{$name}\" declared by acme/bad must be a lower_snake_case name.",
         );
 
-        TransactionTypeRegistry::empty()->withPackage(new AnotherPackage('acme/bad', [new Transfer()], [$name]));
+        TransactionTypeRegistry::empty()->withPackage(
+            new AnotherPackage('acme/bad', [new Transfer()], [new NamedType($name)]),
+        );
     }
 
     // --- rule 2: the application prefix ---------------------------------------------------
@@ -414,7 +475,7 @@ final class TransactionTypeRegistryTest extends TestCase
         $this->expectExceptionMessage('is retired by acme/confused');
 
         TransactionTypeRegistry::empty()->withPackage(
-            new AnotherPackage('acme/confused', [new NamedType('test_gone')], ['test_gone']),
+            new AnotherPackage('acme/confused', [new NamedType('test_gone')], [new NamedType('test_gone')]),
         );
     }
 
@@ -436,14 +497,44 @@ final class TransactionTypeRegistryTest extends TestCase
                     'acme/late',
                     [new NamedType('test_late')],
                     [
-                        'test_transfer',
+                        new OtherNamedType('test_transfer'),
                     ],
                 ),
             );
     }
 
     #[Test]
-    public function aNameRetiredTwiceStaysWithTheFirstPackageThatRetiredIt(): void
+    public function aPackageMayNotRetireItsOwnTypeInALaterRegistration(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('acme/late retires the wire name "test_transfer", but it is registered to');
+
+        self::fixtures()->withPackage(new AnotherPackage('acme/late', [], [new Transfer()]));
+    }
+
+    #[Test]
+    public function twoClassesMayNotBeRetiredUnderOneName(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('acme/late retires the wire name "test_retired", but it is registered to '
+        . RetiredTransfer::class);
+
+        self::fixtures()->withPackage(new AnotherPackage('acme/late', [], [new NamedType('test_retired')]));
+    }
+
+    #[Test]
+    public function oneClassMayNotBeRetiredUnderAnotherName(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('is registered more than once, under "test_a" and "test_b"');
+
+        TransactionTypeRegistry::empty()
+            ->withPackage(new AnotherPackage('acme/one', [new NamedType('test_a')]))
+            ->withPackage(new AnotherPackage('acme/two', [], [new NamedType('test_b')]));
+    }
+
+    #[Test]
+    public function aTypeRetiredTwiceStaysWithTheFirstPackageAndTheRestAreStillRetired(): void
     {
         $registry = self::fixtures()
             ->withPackage(
@@ -451,17 +542,19 @@ final class TransactionTypeRegistryTest extends TestCase
                     'acme/late',
                     [new NamedType('test_late')],
                     [
-                        FixturePackage::RETIRED,
+                        new RetiredTransfer(),
+                        new OtherNamedType('test_older'),
                     ],
                 ),
             );
 
         self::assertSame(FixturePackage::NAME, $registry->ownerOf(FixturePackage::RETIRED));
+        self::assertSame('acme/late', $registry->ownerOf('test_older'));
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('is retired by ' . FixturePackage::NAME . ' and can never');
 
-        $registry->withPackage(new AnotherPackage('acme/later', [new OtherNamedType(FixturePackage::RETIRED)]));
+        $registry->withPackage(new AnotherPackage('acme/later', [new NamedType(FixturePackage::RETIRED)]));
     }
 
     // --- rule 4: one class, one name ------------------------------------------------------
@@ -560,7 +653,7 @@ final class TransactionTypeRegistryTest extends TestCase
             . 'belongs to applications, so no package can retire it.',
         );
 
-        TransactionTypeRegistry::empty()->withPackage(new AnotherPackage('acme/greedy', [], ['x_memo_transfer']));
+        TransactionTypeRegistry::empty()->withPackage(new AnotherPackage('acme/greedy', [], [new MemoTransfer()]));
     }
 
     #[Test]

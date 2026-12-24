@@ -36,6 +36,7 @@ require_once __DIR__ . '/RentPackage.php';
 require_once __DIR__ . '/DepositHeld.php';
 require_once __DIR__ . '/DepositReleased.php';
 require_once __DIR__ . '/RentAdjusted.php';
+require_once __DIR__ . '/RentCorrected.php';
 require_once __DIR__ . '/AdjustmentsPackage.php';
 
 /** The stored-name prefix the examples use. Yours is chosen once and then frozen. */

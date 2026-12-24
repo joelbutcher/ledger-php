@@ -20,7 +20,7 @@ final readonly class AdjustmentsPackage implements TransactionTypePackage
 
     public function types(): array
     {
-        return [new RentAdjusted()];
+        return [new RentCorrected()];
     }
 
     public function retired(): array

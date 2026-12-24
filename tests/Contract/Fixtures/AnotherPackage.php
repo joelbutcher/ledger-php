@@ -18,7 +18,7 @@ final readonly class AnotherPackage implements TransactionTypePackage
     /**
      * @param non-empty-string        $name
      * @param list<TransactionType>   $types
-     * @param list<non-empty-string>  $retired
+     * @param list<TransactionType>   $retired
      */
     public function __construct(
         private string $name,
@@ -32,12 +32,8 @@ final readonly class AnotherPackage implements TransactionTypePackage
         return $this->name;
     }
 
-    /**
-     * @return non-empty-list<TransactionType>
-     */
     public function types(): array
     {
-        /** @var non-empty-list<TransactionType> */
         return $this->types;
     }
 

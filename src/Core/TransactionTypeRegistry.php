@@ -11,6 +11,8 @@ use JoelButcher\Ledger\Contracts\TransactionType;
 use JoelButcher\Ledger\Contracts\TransactionTypePackage;
 use JoelButcher\Ledger\Contracts\UnsupportedTransactionType;
 use Psl\Iter;
+use Psl\Json;
+use Psl\Json\Exception\EncodeException;
 use Psl\Regex;
 use Psl\Str;
 use Psl\Type;
@@ -18,7 +20,7 @@ use Psl\Type;
 /**
  * The registry the ledger records against and replay reads through: which
  * {@see TransactionType} each wire name means, which {@see TransactionCodec}
- * stores its facts, and which names are retired.
+ * stores its facts, and which types are retired.
  *
  * The ledger ships no types. Packages register theirs with
  * {@see registerPackage()}, and applications register theirs with
@@ -34,6 +36,10 @@ use Psl\Type;
  *    names always do, so the two can never collide;
  * 3. no one may register a name any package has retired;
  * 4. one class maps to one name, and one name to one class.
+ *
+ * Retiring a type stops new facts of it from being recorded. It does not stop
+ * replay: facts already stored under it are read through its package's codec, as
+ * they were before, so retiring a type never makes a ledger unreadable.
  *
  * Registration only adds. Registering the same class under the same name again,
  * or the same package again, changes nothing, so a boot that runs twice is
@@ -70,7 +76,7 @@ final class TransactionTypeRegistry
     private static ?self $global = null;
 
     /**
-     * @param array<non-empty-string, TransactionType>  $types   wire name => type
+     * @param array<non-empty-string, TransactionType>  $types   wire name => type, retired ones included
      * @param array<non-empty-string, TransactionCodec> $codecs  wire name => codec
      * @param array<non-empty-string, non-empty-string> $owners  wire name => who registered or retired it
      * @param array<non-empty-string, non-empty-string> $retired wire name => the package that retired it
@@ -91,7 +97,7 @@ final class TransactionTypeRegistry
     }
 
     /**
-     * Add a package's types, codec and retired names to {@see global()}.
+     * Add a package's types, codec and retired types to {@see global()}.
      *
      * @throws InvalidArgumentException when the package cannot be added (see {@see withPackage()}) (programmer error)
      */
@@ -123,7 +129,7 @@ final class TransactionTypeRegistry
      *
      * @throws InvalidArgumentException on a malformed name, a name starting with {@see APPLICATION_PREFIX}, a
      *     retired name, a name registered to another class, a class registered under another name, or a retired
-     *     name that is already registered (programmer error)
+     *     type whose name is already registered (programmer error)
      */
     public function withPackage(TransactionTypePackage $package): self
     {
@@ -144,22 +150,20 @@ final class TransactionTypeRegistry
     }
 
     /**
-     * The type a stored wire name means.
+     * The type a stored wire name means, retired or not.
      *
-     * @throws UnsupportedTransactionType when the name is retired, or nothing registers it (programmer error)
+     * @throws UnsupportedTransactionType when nothing registers the name (programmer error)
      */
     public function named(string $wireName): TransactionType
     {
-        if (Iter\contains_key($this->retired, $wireName)) {
-            throw UnsupportedTransactionType::retiredWireName($wireName);
-        }
-
         return $this->types[$wireName] ?? throw UnsupportedTransactionType::unknownWireName($wireName);
     }
 
     /**
-     * The wire name to record a fact of this type under, returned only once the
+     * The wire name a fact of this type is stored under, returned only once the
      * registry confirms that {@see named()} resolves it back to this type's class.
+     * A retired type still has one: whether it may be recorded is
+     * {@see assertRecordable()}'s question.
      *
      * Encoding must ask this rather than read {@see TransactionType::wireName()}
      * directly: the round trip is only safe if the write is checked against the
@@ -195,9 +199,11 @@ final class TransactionTypeRegistry
     }
 
     /**
-     * Confirms the fact can be recorded and read back: its type replays as itself,
-     * the codec registered for its wire name supports it, and the payload that
-     * codec writes carries the wire name as its `type`.
+     * Confirms the fact can be recorded: its type is not retired and replays as
+     * itself, the codec registered for its wire name supports it, and the payload
+     * that codec writes carries the wire name as its `type` and can be stored as
+     * JSON. Some event stores write an empty payload when JSON encoding fails, and
+     * one such row makes the whole ledger unreadable.
      *
      * The ledger calls this before it records anything, so a refused fact leaves
      * nothing recorded. It runs the whole {@see encode()} and discards the result:
@@ -205,21 +211,41 @@ final class TransactionTypeRegistry
      * aggregate has already recorded it, and a refusal there would leave a root
      * whose state and version moved for a fact that can never be saved.
      *
-     * @throws UnsupportedTransactionType when the type is unregistered or registered to another class, the codec
-     *     does not support the fact, or the codec writes a `type` other than the wire name (programmer error)
+     * @throws UnsupportedTransactionType when the type is retired, unregistered or registered to another class, the
+     *     codec does not support the fact, or the codec writes a `type` other than the wire name or a payload that
+     *     JSON cannot hold (programmer error)
      */
     public function assertRecordable(Transaction $transaction): void
     {
-        $this->encode($transaction);
+        $type = $transaction->type();
+        $wireName = $this->wireNameOf($type);
+        $retiredBy = $this->retired[$wireName] ?? null;
+
+        if ($retiredBy !== null) {
+            throw UnsupportedTransactionType::retiredType($type::class, $wireName, $retiredBy);
+        }
+
+        $payload = $this->encode($transaction);
+
+        try {
+            Json\encode($payload);
+        } catch (EncodeException $exception) {
+            throw UnsupportedTransactionType::codecRefuses(
+                $this->codecs[$wireName]::class,
+                $wireName,
+                'it wrote a payload that cannot be stored as JSON (' . $exception->getMessage() . ')',
+            );
+        }
     }
 
     /**
-     * The fact's complete stored payload, as its codec writes it.
+     * The fact's complete stored payload, as its codec writes it. A fact of a
+     * retired type encodes too, so a stream that holds one can be copied.
      *
      * @return array<string, mixed>
      *
-     * @throws UnsupportedTransactionType when the fact is not recordable (see {@see assertRecordable()}), or the
-     *     codec writes a `type` other than the wire name (programmer error)
+     * @throws UnsupportedTransactionType when the type is unregistered or registered to another class, the codec
+     *     does not support the fact, or the codec writes a `type` other than the wire name (programmer error)
      */
     public function encode(Transaction $transaction): array
     {
@@ -242,7 +268,7 @@ final class TransactionTypeRegistry
      * Rebuild a fact from its stored payload: resolve its `type` with
      * {@see named()}, then hand the payload to that name's codec.
      *
-     * @throws UnsupportedTransactionType when the stored name is retired or unknown (programmer error)
+     * @throws UnsupportedTransactionType when nothing registers the stored name (programmer error)
      */
     public function decode(mixed $payload): Transaction
     {
@@ -275,7 +301,7 @@ final class TransactionTypeRegistry
     /**
      * @param non-empty-string       $owner
      * @param array<TransactionType> $types
-     * @param list<non-empty-string> $retiring
+     * @param array<TransactionType> $retiring
      *
      * @throws InvalidArgumentException
      */
@@ -291,7 +317,10 @@ final class TransactionTypeRegistry
         $owners = $this->owners;
         $retired = $this->retired;
 
-        foreach ($retiring as $name) {
+        foreach ($retiring as $type) {
+            $name = $type->wireName();
+            $class = $type::class;
+
             if (!Regex\matches($name, self::NAME_PATTERN)) {
                 throw new InvalidArgumentException(
                     "Retired wire name \"{$name}\" declared by {$owner} must be a lower_snake_case name.",
@@ -310,6 +339,11 @@ final class TransactionTypeRegistry
 
             $holder = $byName[$name] ?? null;
 
+            // Retiring the same type again changes nothing: the first package keeps it.
+            if ($holder !== null && $holder::class === $class && Iter\contains_key($retired, $name)) {
+                continue;
+            }
+
             if ($holder !== null) {
                 throw new InvalidArgumentException(
                     "{$owner} retires the wire name \"{$name}\", but it is registered to "
@@ -318,8 +352,12 @@ final class TransactionTypeRegistry
                 );
             }
 
-            $retired[$name] ??= $owner;
-            $owners[$name] ??= $owner;
+            self::assertClassIsUnnamed($byName, $class, $name);
+
+            $byName[$name] = $type;
+            $codecs[$name] = $codec;
+            $owners[$name] = $owner;
+            $retired[$name] = $owner;
         }
 
         $listed = [];
@@ -377,14 +415,7 @@ final class TransactionTypeRegistry
                 );
             }
 
-            foreach ($byName as $registeredName => $registeredType) {
-                if ($registeredType::class === $class) {
-                    throw new InvalidArgumentException(
-                        "Transaction type {$class} is registered more than once, under \"{$registeredName}\" and "
-                        . "\"{$name}\".",
-                    );
-                }
-            }
+            self::assertClassIsUnnamed($byName, $class, $name);
 
             $byName[$name] = $type;
             $codecs[$name] = $codec;
@@ -393,5 +424,23 @@ final class TransactionTypeRegistry
         }
 
         return new self($byName, $codecs, $owners, $retired);
+    }
+
+    /**
+     * @param array<non-empty-string, TransactionType> $byName
+     * @param class-string<TransactionType>            $class
+     *
+     * @throws InvalidArgumentException when the class already holds another name
+     */
+    private static function assertClassIsUnnamed(array $byName, string $class, string $name): void
+    {
+        foreach ($byName as $registeredName => $registeredType) {
+            if ($registeredType::class === $class) {
+                throw new InvalidArgumentException(
+                    "Transaction type {$class} is registered more than once, under \"{$registeredName}\" and "
+                    . "\"{$name}\".",
+                );
+            }
+        }
     }
 }

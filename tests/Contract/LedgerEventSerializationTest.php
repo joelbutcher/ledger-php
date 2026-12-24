@@ -20,6 +20,8 @@ use JoelButcher\Ledger\Contracts\LedgerId;
 use JoelButcher\Ledger\Contracts\PostedTransaction;
 use JoelButcher\Ledger\Contracts\TransactionId;
 use JoelButcher\Ledger\Core\Events\AccountingPeriodClosed;
+use JoelButcher\Ledger\Core\Events\AccountOpened;
+use JoelButcher\Ledger\Core\Events\JournalEntryPosted;
 use JoelButcher\Ledger\Core\Events\TransactionRecorded;
 use JoelButcher\Ledger\Infra\Ledger;
 use JoelButcher\Ledger\Infra\LedgerClassNames;
@@ -27,6 +29,7 @@ use JoelButcher\Ledger\Tests\Contract\Fixtures\Books;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\JsonRoundTripMessageRepository;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\MemoTransaction;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\MemoTransfer;
+use JoelButcher\Ledger\Tests\Contract\Fixtures\RetiredTransfer;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\VersionCheckingMessageRepository;
 use LogicException;
 use PHPUnit\Framework\Attributes\CoversNothing;
@@ -212,6 +215,42 @@ final class LedgerEventSerializationTest extends TestCase
         $this->expectExceptionMessage('Version conflict on ledger-1@1.');
 
         $repository->persist($second);
+    }
+
+    /**
+     * A type retired after a ledger recorded it: the stored books load, still
+     * accept new entries.
+     */
+    #[Test]
+    public function aLedgerHoldingAFactOfARetiredTypeStillReplaysAndAcceptsEntries(): void
+    {
+        $id = LedgerId::fromString('ledger-1');
+        $inflector = LedgerClassNames::inflector('acme');
+        $repository = new EventSourcedAggregateRootRepository(
+            Ledger::class,
+            new JsonRoundTripMessageRepository(new InMemoryMessageRepository()),
+            null,
+            new DefaultHeadersDecorator($inflector),
+            $inflector,
+        );
+        $retired = Books::transfer('txn-1', type: new RetiredTransfer());
+        $repository->persistEvents(
+            $id,
+            4,
+            new AccountOpened(Books::cash()),
+            new AccountOpened(Books::receivable()),
+            new TransactionRecorded($retired),
+            new JournalEntryPosted(Books::posted($retired)),
+        );
+
+        $ledger = $repository->retrieve($id);
+        self::assertSame(4, $ledger->aggregateRootVersion());
+
+        $sale = Books::sale('sale:1');
+        $ledger->recordEntry($sale->source, $sale)->expect('open');
+        $repository->persist($ledger);
+
+        self::assertSame(6, $repository->retrieve($id)->aggregateRootVersion());
     }
 
     private function memo(?Money $fee): MemoTransaction

@@ -12,7 +12,7 @@ use JoelButcher\Ledger\Core\TransactionTypeRegistry;
 /**
  * The test suite's own transaction-type package: {@see Transfer} and
  * {@see TransferReversal}, stored by {@see PostedTransactionCodec}, with one
- * retired name.
+ * retired type, {@see RetiredTransfer}.
  */
 final readonly class FixturePackage implements TransactionTypePackage
 {
@@ -41,7 +41,7 @@ final readonly class FixturePackage implements TransactionTypePackage
 
     public function retired(): array
     {
-        return [self::RETIRED];
+        return [new RetiredTransfer()];
     }
 
     public function codec(): TransactionCodec

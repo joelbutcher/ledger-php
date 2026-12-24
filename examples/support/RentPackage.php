@@ -25,12 +25,12 @@ final readonly class RentPackage implements TransactionTypePackage
     }
 
     /**
-     * An earlier release stored `rent_adjusted`. The type is gone, but its name
-     * stays in old streams, so nobody may ever register it for something else.
+     * An earlier release recorded `rent_adjusted`. Nobody can record it any more,
+     * but old ledgers still hold its facts, so the type stays here to read them.
      */
     public function retired(): array
     {
-        return ['rent_adjusted'];
+        return [new RentAdjusted()];
     }
 
     public function codec(): TransactionCodec

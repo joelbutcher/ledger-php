@@ -29,6 +29,7 @@ use JoelButcher\Ledger\Core\TransactionTypeRegistry;
 use JoelButcher\Ledger\Examples\Support\AdjustmentsPackage;
 use JoelButcher\Ledger\Examples\Support\DepositHeld;
 use JoelButcher\Ledger\Examples\Support\DepositReleased;
+use JoelButcher\Ledger\Examples\Support\RentAdjusted;
 use JoelButcher\Ledger\Examples\Support\RentCharged;
 use JoelButcher\Ledger\Examples\Support\RentPackage;
 use JoelButcher\Ledger\Examples\Support\RentReturned;
@@ -69,11 +70,20 @@ $refusal = static function (Closure $registration) use ($registry): string {
     }
 };
 
+// A fact stored before its type was retired still reads back, but no new one is recorded.
+$adjustment = $registry->decode([
+    'id' => 'txn-3',
+    'type' => 'rent_adjusted',
+    'money' => ['amount' => '10.00', 'currency' => 'GBP'],
+    'provenance' => ['type' => 'lease', 'reference' => 'lease-7'],
+    'occurred_at' => ['second' => 1_767_571_200, 'nano' => 0],
+]);
+
 try {
-    $registry->named('rent_adjusted');
-    $retiredRead = 'resolved';
+    $registry->assertRecordable($adjustment);
+    $retiredRecorded = 'accepted';
 } catch (UnsupportedTransactionType $exception) {
-    $retiredRead = $exception->getMessage();
+    $retiredRecorded = $exception->getMessage();
 }
 
 $summary = [
@@ -92,7 +102,8 @@ $summary = [
             TransactionTypeRegistry $r,
         ): TransactionTypeRegistry => $r->withPackage(new AdjustmentsPackage())),
     ],
-    'reading_a_retired_name' => $retiredRead,
+    'retired_fact_read_back' => $adjustment->type() instanceof RentAdjusted,
+    'recording_a_retired_type' => $retiredRecorded,
 ];
 
 print_when_run_directly(__FILE__, $summary);

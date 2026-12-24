@@ -8,8 +8,8 @@ use JoelButcher\Ledger\Contracts\Direction;
 use JoelButcher\Ledger\Contracts\TransactionType;
 
 /**
- * A new type in another package that tries to reuse a retired name. Example 02
- * shows it refused.
+ * A type {@see RentPackage} has retired: facts already stored under it are still
+ * read, and example 02 shows a new one refused.
  */
 final readonly class RentAdjusted implements TransactionType
 {

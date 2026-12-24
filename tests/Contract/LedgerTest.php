@@ -35,6 +35,7 @@ use JoelButcher\Ledger\Tests\Contract\Fixtures\MemoTransfer;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\MisnamedTransfer;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\MisnamingCodec;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\NamedType;
+use JoelButcher\Ledger\Tests\Contract\Fixtures\RetiredTransfer;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Transfer;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\TransferReversal;
 use LogicException;
@@ -575,6 +576,32 @@ final class LedgerTest extends TestCase
     }
 
     #[Test]
+    public function aTransactionOfARetiredTypeRecordsNothing(): void
+    {
+        $transaction = Books::transfer('txn-1', type: new RetiredTransfer());
+
+        self::scenario()
+            ->when(static fn(Ledger $ledger) => $ledger->recordTransaction($transaction, Books::posted($transaction)))
+            ->thenFailsWith(UnsupportedTransactionType::class, 'is retired by');
+    }
+
+    #[Test]
+    public function aFactWhosePayloadJsonCannotHoldRecordsNothing(): void
+    {
+        $memo = new MemoTransaction(
+            TransactionId::fromString('txn-1'),
+            new MemoTransfer(),
+            Books::gbp('42.00'),
+            "caf\xe9",
+            Instant::of(self::AT),
+        );
+
+        self::scenario()
+            ->when(static fn(Ledger $ledger) => $ledger->recordTransaction($memo, Books::posted($memo)))
+            ->thenFailsWith(UnsupportedTransactionType::class, 'cannot be stored as JSON');
+    }
+
+    #[Test]
     public function itRejectsRecordingTheSameEventSourceTwice(): void
     {
         $source = JournalSource::fromEvent('acme.sale.agreed:sale-1');
@@ -628,6 +655,28 @@ final class LedgerTest extends TestCase
 
         // cash + receivable opened, the fact, its entry, sales opened, the sale's entry.
         self::assertSame(6, $reconstituted->aggregateRootVersion());
+    }
+
+    /**
+     * The guide tells callers to `retrieve()` for every posting, first one included,
+     * because `open()` forgets what existing books hold.
+     */
+    #[Test]
+    public function retrievingBooksThatWereNeverStoredGivesAnEmptyLedger(): void
+    {
+        $repository = self::repository();
+        $id = LedgerId::fromString('ledger-new');
+
+        $ledger = $repository->retrieve($id);
+        self::assertSame(0, $ledger->aggregateRootVersion());
+
+        $ledger->recordEntry(JournalSource::fromEvent('sale:1'), Books::sale('sale:1'))->expect('open');
+        $repository->persist($ledger);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('source event:sale:1 has already been recorded');
+
+        $repository->retrieve($id)->recordEntry(JournalSource::fromEvent('sale:1'), Books::sale('sale:1'));
     }
 
     /**

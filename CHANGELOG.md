@@ -31,7 +31,7 @@ other packages can build on it.
   ledger's own implementation, stored by `PostedTransactionCodec`.
 - `Contracts\Provenance`, an open `{type, reference}` pair recording what produced a fact.
 - `Core\TransactionTypeRegistry`: transaction-type packages (`TransactionTypePackage`), application
-  types under the `x_` prefix, retired names, and a codec per wire name (`TransactionCodec`).
+  types under the `x_` prefix, retired types that are still read but never recorded, and a codec per wire name (`TransactionCodec`).
 - Stored names under a prefix you choose: `LedgerEventNames::under()`,
   `LedgerIdentifierNames::under()`, `LedgerAggregateRootNames::under()`, and
   `LedgerClassNames::map()` / `inflector()`.

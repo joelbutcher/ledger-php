@@ -40,7 +40,8 @@ The ledger cannot freeze what it does not write:
 
 - **Your prefix.** Choose it once. Every stored name includes it.
 - **Your transaction types' wire names.** Once a fact is stored under a name, the name is permanent.
-  When you remove a type, retire its name in your package so no one can ever reuse it.
+  When you stop using a type, move it to your package's `retired()` rather than deleting it, so its
+  stored facts stay readable and no one can ever reuse its name.
 - **Your codec's payload shape.** Every key your codec writes is frozen from the first release that
   writes it. Add keys with a default for older payloads; never rename or remove one.
 - **Your account codes and provenance types.** They are stored in every entry and fact.

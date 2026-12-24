@@ -50,7 +50,7 @@ shows up at boot rather than in a stream.
 ## Registering a transaction-type package
 
 A library that ships transaction types registers them as a **package**: one object that names the
-library, lists its types, names the codec that stores them, and lists the names it has retired.
+library, lists its types, names the codec that stores them, and lists the types it has retired.
 
 ```php
 use JoelButcher\Ledger\Contracts\TransactionCodec;
@@ -71,7 +71,7 @@ final readonly class RentPackage implements TransactionTypePackage
 
     public function retired(): array
     {
-        return ['rent_adjusted'];     // an earlier release stored it; nobody may reuse it
+        return [new RentAdjusted()];  // an earlier release recorded it; now it is only read
     }
 
     public function codec(): TransactionCodec
@@ -91,10 +91,13 @@ The rules every registrant shares:
   the list.
 - **Package names never start with `x_`.** That prefix is for applications, and a package may not
   retire an `x_` name either.
-- **A retired name is retired for everyone.** Once any package retires a name, no package and no
-  application may register it again, and reading a stored fact under it throws
-  `UnsupportedTransactionType`. Retire a name when you remove a type, so old streams can never be
-  misread as something new.
+- **A retired type is read, never recorded.** To stop using a type, move it from `types()` to
+  `retired()`; don't delete it. Recording it throws `UnsupportedTransactionType`, while ledgers that
+  already hold its facts load as before, through the package's `codec()`. No package and no
+  application may register a retired name again, so old streams can never be misread as something new.
+- **Removing a registration makes ledgers unreadable.** If a ledger holds one fact of a type nothing
+  registers, the whole ledger fails to load. So never uninstall a type package whose types you have
+  recorded, and keep an application type registered after you stop recording it.
 - **Names are owned.** `ownerOf($wireName)` reports the package that registered or retired a name, or
   `application` for an application's.
 
@@ -159,6 +162,8 @@ final readonly class MemoCodec implements TransactionCodec
 - **The whole encode runs before anything is recorded.** A fact the codec does not support, or one it
   would store under the wrong `type`, is refused with `UnsupportedTransactionType` and leaves the
   ledger untouched, rather than being recorded and then failing to save.
+- **The payload must be storable as JSON.** Text that is not valid UTF-8 is refused with
+  `UnsupportedTransactionType`, before anything is recorded.
 - **`encode()` must write `type` as the wire name it is given.** The registry checks, and refuses a
   payload whose `type` is anything else, because the fact would not replay as itself.
 - **Key order is yours.** The payload is stored exactly as `encode()` returns it.
@@ -190,7 +195,7 @@ own class-name map.
 | `Contracts\TransactionType` (`wireName`, `direction`) | your transaction types |
 | `Contracts\Transaction` | facts richer than `PostedTransaction` |
 | `Contracts\TransactionCodec` | storing those facts in a shape you own |
-| `Contracts\TransactionTypePackage` and `TransactionTypeRegistry::registerPackage()` | a library's types, codec and retired names |
+| `Contracts\TransactionTypePackage` and `TransactionTypeRegistry::registerPackage()` | a library's types, codec and retired types |
 | `TransactionTypeRegistry::registerApplication()` | an application's `x_` types |
 | `Contracts\Provenance` | recording what produced a fact, with your own type names or backed enum |
 | `LedgerEventNames::under()`, `LedgerIdentifierNames::under()`, `LedgerAggregateRootNames::under()` | stored names under your prefix |

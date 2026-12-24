@@ -8,7 +8,7 @@ use LogicException;
 
 /**
  * Thrown when a stored wire name resolves to no registered type, when a type is
- * recorded under a wire name that would not replay to it, or when the codec
+ * recorded after it was retired or under a wire name that would not replay to it, or when the codec
  * registered for a wire name cannot store the fact. All are programmer errors
  * (invariant violations), not expected runtime outcomes, so this is an exception
  * rather than a `Result` error.
@@ -30,15 +30,16 @@ class UnsupportedTransactionType extends LogicException
     }
 
     /**
-     * A stored transaction fact names a type its package has retired. The fact
-     * was recorded by an earlier version, and this one can no longer read it:
-     * rewrite the stored fact as its upgrade note describes.
+     * A type is about to be recorded after its package retired it. Facts already
+     * stored under it still replay; new ones are refused.
+     *
+     * @param class-string<TransactionType> $type
      */
-    public static function retiredWireName(string $wireName): self
+    public static function retiredType(string $type, string $wireName, string $retiredBy): self
     {
         return new self(
-            "The transaction type wire name \"{$wireName}\" is retired. Rewrite the stored fact as the upgrade note "
-            . 'for its removal describes.',
+            "Transaction type {$type} cannot be recorded: its wire name \"{$wireName}\" is retired by {$retiredBy}. "
+            . 'Facts already stored under it can still be read.',
         );
     }
 
@@ -76,8 +77,8 @@ class UnsupportedTransactionType extends LogicException
     /**
      * The codec registered for a wire name cannot store this fact: it does not
      * support the fact's class, or it wrote a payload whose `type` is not the wire
-     * name. Recording the fact would leave an event that cannot be serialized, or
-     * one that replays as another type.
+     * name or that JSON cannot hold. Recording the fact would leave an event that
+     * cannot be stored, or one that replays as another type.
      *
      * @param class-string<TransactionCodec> $codec
      */

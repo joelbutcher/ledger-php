@@ -6,7 +6,7 @@ namespace JoelButcher\Ledger\Contracts;
 
 /**
  * A set of {@see TransactionType}s that ship together, with the codec that
- * stores their facts and the wire names the set once used and never reuses.
+ * stores their facts and the types the set has retired.
  *
  * Register one with
  * {@see \JoelButcher\Ledger\Core\TransactionTypeRegistry::registerPackage()},
@@ -28,17 +28,23 @@ interface TransactionTypePackage
     public function name(): string;
 
     /**
-     * @return non-empty-list<TransactionType>
+     * The types that can be recorded. Empty once a package has retired them all.
+     *
+     * @return list<TransactionType>
      */
     public function types(): array;
 
     /**
-     * Wire names this package once shipped and never reuses. Nothing may
-     * register them again, from any package or application: a stored fact may
-     * still carry one, and a new type under it would read that fact back as
-     * something it never was.
+     * Types this package once shipped and no longer lets anyone record. Move a
+     * type here from {@see types()} rather than deleting it: ledgers that recorded
+     * it still hold its facts, and replaying them needs the type and
+     * {@see codec()}, which must go on reading them.
      *
-     * @return list<non-empty-string>
+     * Nothing may register a retired wire name again, from any package or
+     * application: a new type under it would read a stored fact back as something
+     * it never was.
+     *
+     * @return list<TransactionType>
      */
     public function retired(): array;
 

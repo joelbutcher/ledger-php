@@ -38,7 +38,7 @@ final class TransactionRecorded implements SerializablePayload
     /**
      * @param array<array-key, mixed> $payload
      *
-     * @throws UnsupportedTransactionType when the stored wire name is retired or unknown (programmer error)
+     * @throws UnsupportedTransactionType when nothing registers the stored wire name (programmer error)
      */
     public static function fromPayload(array $payload): static
     {

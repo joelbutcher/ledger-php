@@ -95,12 +95,14 @@ final class ExampleScriptsTest extends TestCase
                             . 'what keeps application names apart from package names.',
                     'retired_name_reused' =>
                         'Transaction type wire name "rent_adjusted" for '
-                            . 'JoelButcher\Ledger\Examples\Support\RentAdjusted is retired by acme/rent and can never be '
+                            . 'JoelButcher\Ledger\Examples\Support\RentCorrected is retired by acme/rent and can never be '
                             . 'registered again.',
                 ],
-                'reading_a_retired_name' =>
-                    'The transaction type wire name "rent_adjusted" is retired. Rewrite the '
-                        . 'stored fact as the upgrade note for its removal describes.',
+                'retired_fact_read_back' => true,
+                'recording_a_retired_type' =>
+                    'Transaction type JoelButcher\Ledger\Examples\Support\RentAdjusted cannot be recorded: its '
+                        . 'wire name "rent_adjusted" is retired by acme/rent. Facts already stored under it can still '
+                        . 'be read.',
             ],
             self::runExample('02-register-a-type-package.php'),
         );
