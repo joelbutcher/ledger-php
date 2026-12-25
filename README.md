@@ -7,7 +7,7 @@
 
 ![Status: public beta](https://img.shields.io/badge/status-public%20beta-orange)
 
-A framework-agnostic, event-sourced double-entry ledger for PHP 8.4 and 8.5, built on
+A framework-agnostic, event-sourced double-entry ledger for PHP 8.4 to 8.6, built on
 [EventSauce](https://eventsauce.io).
 
 It keeps a set of books as a stream of facts. Every journal entry must balance in each currency it
@@ -31,7 +31,7 @@ rules, and no HTTP, database, queue or framework code. Those are yours, and the
 composer require joelbutcher/ledger
 ```
 
-It needs PHP 8.4 or 8.5. It depends on EventSauce, `brick/money`, `brick/date-time`, the PHP
+It needs PHP 8.4, 8.5 or 8.6. It depends on EventSauce, `brick/money`, `brick/date-time`, the PHP
 Standard Library and `gosuperscript/monads`, and on no framework.
 
 ## Thirty seconds

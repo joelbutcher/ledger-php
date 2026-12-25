@@ -5,7 +5,7 @@ written for any agent; `CLAUDE.md` only imports it.
 
 ## What this is
 
-`joelbutcher/ledger` is a framework-agnostic, event-sourced double-entry ledger for PHP 8.4/8.5 (a library, not an
+`joelbutcher/ledger` is a framework-agnostic, event-sourced double-entry ledger for PHP 8.4 to 8.6 (a library, not an
 app), built on EventSauce. It is deliberately minimal: accounts, balanced journal entries, transactions, accounting
 periods, and a registry of transaction types. It ships no chart of accounts, no concrete transaction types, no posting
 rules, and no HTTP, database, queue or framework code. `docs/concepts.md` explains the model and `docs/extending.md`
@@ -86,6 +86,10 @@ give any new payload key a default so older payloads still decode. See `docs/sta
 `tests/Contract/FrozenFormatsTest.php` pins every one, including a byte-for-byte replay of messages written before
 the extraction (`tests/Contract/Fixtures/upstream-ledger-stream.jsonl` and `upstream-transactions.jsonl`). Never
 regenerate those fixtures.
+
+Replay rebuilds events through the same constructors that check new input. A stricter rule added to one of them
+therefore also applies to facts already stored, and can make existing books unreadable. After `v0.1.0`, put a new rule
+in the policy that runs before recording, not in a constructor that replay uses.
 
 Registration checklist (tests fail until each step is done):
 - New event → `LedgerEventNames::under()`, a serialization round trip in `LedgerEventSerializationTest`, a pin in

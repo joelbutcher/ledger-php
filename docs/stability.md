@@ -65,6 +65,10 @@ A change that would alter any string above is not made. A new event gets a new n
 gets a default so that older payloads still decode, and an old shape is read for as long as it may be
 in a stream.
 
+If you ever need to change the shape of something you own, such as your codec's payload, do it as the
+stream is read and leave the stored rows alone. EventSauce calls this
+[upcasting](https://eventsauce.io/docs/advanced/upcasting/).
+
 The extraction that created this package changed nothing on this list. The contract suite holds
 messages written by the code it was extracted from, with only the stored-name prefix replaced, and
 requires the ledger both to write them again and to read them back, byte for byte, headers included:

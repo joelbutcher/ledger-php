@@ -2,12 +2,8 @@ name: Core CI
 
 # Proves the package stands on its own: no framework package is installed, even
 # as a dev dependency, then static analysis and the framework-free suites run on
-# PHP 8.4 and 8.5, on both the locked-at-install and the lowest allowed versions
+# PHP 8.4, 8.5 and 8.6, on both the locked-at-install and the lowest allowed versions
 # of every dependency.
-#
-# PHP 8.6 runs too, as a preview: composer.json does not allow it yet, so its
-# upper PHP limits are ignored, and a failure there does not fail the workflow.
-# Once it is green, allow 8.6 in composer.json and make it an ordinary cell.
 #
 # phpstan.core.neon is given explicit paths (every src namespace, the runnable
 # examples and their tests), and phpunit.core.xml.dist is scoped to
@@ -32,15 +28,11 @@ jobs:
   core:
     name: Core (PHP ${{ matrix.php }}, ${{ matrix.dependencies }} dependencies)
     runs-on: ubuntu-latest
-    continue-on-error: ${{ matrix.php == '8.6' }}
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.4', '8.5']
+        php: ['8.4', '8.5', '8.6']
         dependencies: ['highest', 'lowest']
-        include:
-          - php: '8.6'
-            dependencies: highest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -59,7 +51,7 @@ jobs:
 
       - name: Install dependencies (highest)
         if: matrix.dependencies == 'highest'
-        run: composer update --no-interaction --prefer-dist ${{ matrix.php == '8.6' && '--ignore-platform-req=php+' || '' }}
+        run: composer update --no-interaction --prefer-dist
 
       - name: Install dependencies (lowest)
         if: matrix.dependencies == 'lowest'

@@ -19,7 +19,7 @@ a kind of transaction, a posting rule) belongs in the package that needs it, bui
 
 ## Setup
 
-You need PHP 8.4 or 8.5, Composer, and a coverage driver: [Xdebug](https://xdebug.org/docs/install) or
+You need PHP 8.4, 8.5 or 8.6, Composer, and a coverage driver: [Xdebug](https://xdebug.org/docs/install) or
 [PCOV](https://github.com/krakjoe/pcov). Without one, `composer test:unit` and `composer test:mutation`
 fail with "No code coverage driver available".
 
