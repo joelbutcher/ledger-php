@@ -13,7 +13,7 @@ release is published.
 
 ## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.1.0...HEAD)
 
-## v0.1.0 - 2026-12-19
+## v0.1.0 - 2026-12-25
 
 The first beta: a pure double-entry ledger, extracted from an existing event-sourced core so that
 other packages can build on it.
