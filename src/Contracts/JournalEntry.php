@@ -8,8 +8,6 @@ use Brick\DateTime\Instant;
 use Brick\Money\Money;
 use Psl\Collection\Vector;
 use Psl\Collection\VectorInterface;
-use Psl\Dict;
-use Psl\Vec;
 
 /**
  * A balanced double-entry posting: the lines it moves, when, and the
@@ -77,19 +75,22 @@ final readonly class JournalEntry
 
         foreach ($lines as $line) {
             $currency = $line->amount->getCurrency()->getCurrencyCode();
+            // Zero in the line's own currency, not its code's: a currency defined with another
+            // number of decimals must reach the read-back check, not fail to add up here.
+            $debits[$currency] ??= Money::zero($line->amount->getCurrency());
+            $credits[$currency] ??= Money::zero($line->amount->getCurrency());
 
             if ($line->isDebit()) {
-                $debits[$currency] = ($debits[$currency] ?? Money::zero($currency))->plus($line->amount);
+                $debits[$currency] = $debits[$currency]->plus($line->amount);
 
                 continue;
             }
 
-            $credits[$currency] = ($credits[$currency] ?? Money::zero($currency))->plus($line->amount);
+            $credits[$currency] = $credits[$currency]->plus($line->amount);
         }
 
-        foreach (Vec\keys(Dict\merge($debits, $credits)) as $currency) {
-            $debited = $debits[$currency] ?? Money::zero($currency);
-            $credited = $credits[$currency] ?? Money::zero($currency);
+        foreach ($debits as $currency => $debited) {
+            $credited = $credits[$currency];
 
             if (!$debited->isEqualTo($credited)) {
                 throw UnbalancedJournalEntry::forCurrency($currency, $debited->minus($credited));

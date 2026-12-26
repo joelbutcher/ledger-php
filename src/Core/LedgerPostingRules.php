@@ -40,7 +40,7 @@ final class LedgerPostingRules
         $moved = Money::zero($currency);
 
         foreach ($entry->lines as $line) {
-            if (!$line->amount->getCurrency()->is($currency)) {
+            if ($line->amount->getCurrency()->getCurrencyCode() !== $currency->getCurrencyCode()) {
                 throw new LogicException('The journal entry posts a currency other than the transaction currency.');
             }
 

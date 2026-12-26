@@ -11,7 +11,16 @@ upgrade note. From `v1.0.0` the package follows
 Each release's notes are written once, in its GitHub release, and added here automatically when the
 release is published.
 
-## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.1.0...HEAD)
+## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.1.1...HEAD)
+
+## [v0.1.1](https://github.com/joelbutcher/ledger-php/compare/v0.1.0...v0.1.1) - 2026-12-26
+
+### Fixed
+
+- The ledger now installs alongside `brick/math` 1.0, which new Laravel applications lock. It accepts
+  `brick/money` `^0.15.1` and `brick/math` `^1.0` as well as the versions it already supported.
+
+No PHP API or stored format changes.
 
 ## v0.1.0 - 2026-12-25
 
