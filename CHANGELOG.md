@@ -11,7 +11,30 @@ upgrade note. From `v1.0.0` the package follows
 Each release's notes are written once, in its GitHub release, and added here automatically when the
 release is published.
 
-## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.4.0...HEAD)
+## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.5.0...HEAD)
+
+## [v0.5.0](https://github.com/joelbutcher/ledger-php/compare/v0.4.0...v0.5.0) - 2026-12-30
+
+You can now test your own event store against what the ledger needs from it, and the guide lists every guarantee it relies on. ([#15](https://github.com/joelbutcher/ledger-php/issues/15))
+
+### Added
+
+- `Testing\Storage\MessageRepositoryTestCase`, a PHPUnit test case to extend for your store. It fails if the store accepts a version twice, keeps part of a refused save, reads events back changed or out of order, or mixes two streams. See [Your event store](https://github.com/joelbutcher/ledger-php/blob/main/docs/testing.md#your-event-store).
+
+### Changed
+
+- The guide adds two rules for an event store: save all of a posting or none of it, and read a stream back in version order.
+- The guide explains how a projection can miss a posting for good when the dispatcher fails after the save, and gives three ways to prevent it.
+
+### Upgrade note
+
+None. If your projections are fed by a dispatcher that runs after the save, read [Keeping projections complete](https://github.com/joelbutcher/ledger-php/blob/main/docs/guide.md#keeping-projections-complete).
+
+### What's Changed
+
+* Say what the event store must guarantee, and ship tests for it by @joelbutcher in https://github.com/joelbutcher/ledger-php/pull/31
+
+**Full Changelog**: https://github.com/joelbutcher/ledger-php/compare/v0.4.0...v0.5.0
 
 ## [v0.4.0](https://github.com/joelbutcher/ledger-php/compare/v0.3.4...v0.4.0) - 2026-12-30
 
