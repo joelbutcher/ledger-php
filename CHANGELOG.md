@@ -11,7 +11,22 @@ upgrade note. From `v1.0.0` the package follows
 Each release's notes are written once, in its GitHub release, and added here automatically when the
 release is published.
 
-## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.1.1...HEAD)
+## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.1.2...HEAD)
+
+## [v0.1.2](https://github.com/joelbutcher/ledger-php/compare/v0.1.1...v0.1.2) - 2026-12-30
+
+### Fixed
+
+- Ignoring the result of `recordTransaction()` or `recordEntry()` is now reported. An `Err` means nothing was recorded, so ignoring it lost the posting without a trace. Both methods are marked `#[\NoDiscard]`: PHP 8.5 and later warn at run time, and PHPStan reports it on every version. ([#1](https://github.com/joelbutcher/ledger-php/issues/1))
+- The guide's "Correcting a mistake" example handles the refusal. It used to ignore it.
+
+### Upgrade note
+
+If your code ignores the result of either method, PHP 8.5 and later now raise a warning there, and PHPStan reports an error. Handle the `Err`, or call `->expect('…')` if the books can't be closed.
+
+No PHP signature or stored format changes.
+
+**Full Changelog**: https://github.com/joelbutcher/ledger-php/compare/v0.1.1...v0.1.2
 
 ## [v0.1.1](https://github.com/joelbutcher/ledger-php/compare/v0.1.0...v0.1.1) - 2026-12-26
 
