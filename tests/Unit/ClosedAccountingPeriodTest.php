@@ -33,7 +33,7 @@ final class ClosedAccountingPeriodTest extends TestCase
         $refusal = new ClosedAccountingPeriod(Instant::of(self::MID_JANUARY), Instant::of(self::JANUARY_ENDS));
 
         self::assertSame(
-            'The ledger is closed through 2026-02-01T00:00Z and cannot accept an entry dated 2026-01-15T00:00Z.',
+            'The ledger is closed through 2026-02-01T00:00:00Z and cannot accept an entry dated 2026-01-15T00:00:00Z.',
             $refusal->message(),
         );
     }

@@ -69,7 +69,7 @@ Feature: Double-entry ledger
     When a sale "sale-2" is posted for "120.00" GBP
     And the books for "2026-01" are closed at the start of "2026-02-01"
     And that entry is reversed
-    Then the ledger refuses the entry with "The ledger is closed through 2026-02-01T00:00Z and cannot accept an entry dated 2025-06-15T15:15Z."
+    Then the ledger refuses the entry with "The ledger is closed through 2026-02-01T00:00:00Z and cannot accept an entry dated 2025-06-15T15:15:00Z."
     And the ledger now holds 0 transactions and 1 journal entry
 
   Scenario: Closed books do not accept a late entry
@@ -80,7 +80,7 @@ Feature: Double-entry ledger
     Given an empty ledger
     When the books for "2026-01" are closed at the start of "2026-02-01"
     And a sale "late" is posted for "90.00" GBP on "2026-01-15"
-    Then the ledger refuses the entry with "The ledger is closed through 2026-02-01T00:00Z and cannot accept an entry dated 2026-01-15T00:00Z."
+    Then the ledger refuses the entry with "The ledger is closed through 2026-02-01T00:00:00Z and cannot accept an entry dated 2026-01-15T00:00:00Z."
     And the ledger now holds 0 transactions and 0 journal entries
 
   Scenario: The ledger keeps taking entries after a period is closed
@@ -95,7 +95,7 @@ Feature: Double-entry ledger
     Given an empty ledger
     When the books for "2026-01" are closed at the start of "2026-02-01"
     And the books for "2026-01" are closed at the start of "2026-02-01"
-    Then the ledger refuses to close the books with "The ledger is already closed through 2026-02-01T00:00Z; a close must move forward."
+    Then the ledger refuses to close the books with "The ledger is already closed through 2026-02-01T00:00:00Z; a close must move forward."
 
   Scenario: An account cannot change type
     An account keeps the type it was opened with. Calling the same code a

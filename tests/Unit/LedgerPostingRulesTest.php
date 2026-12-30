@@ -45,7 +45,7 @@ final class LedgerPostingRulesTest extends TestCase
 
         self::assertInstanceOf(ClosedAccountingPeriod::class, $refusal);
         self::assertSame(
-            'The ledger is closed through 2026-01-01T00:00Z and cannot accept an entry dated 2025-12-31T23:59:59Z.',
+            'The ledger is closed through 2026-01-01T00:00:00Z and cannot accept an entry dated 2025-12-31T23:59:59Z.',
             $refusal->message(),
         );
     }
@@ -81,7 +81,7 @@ final class LedgerPostingRulesTest extends TestCase
         // administrative command twice, which is a mistake in the caller.
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage(
-            'The ledger is already closed through 2026-01-01T00:00Z; a close must move forward.',
+            'The ledger is already closed through 2026-01-01T00:00:00Z; a close must move forward.',
         );
 
         LedgerPostingRules::assertCloseMovesForward(

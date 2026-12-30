@@ -239,13 +239,13 @@ is the transaction's time, every line is in the transaction's currency, and each
 use JoelButcher\Ledger\Contracts\AccountingPeriod;
 use JoelButcher\Ledger\Contracts\ClosedAccountingPeriod;
 
-$ledger->closePeriod(new AccountingPeriod('2026-01', Instant::of(1_769_904_000)));   // 2026-02-01T00:00Z
+$ledger->closePeriod(new AccountingPeriod('2026-01', Instant::of(1_769_904_000)));   // 2026-02-01T00:00:00Z
 
 $ledger->recordEntry($lateEntry->source, $lateEntry)->match(
     err: fn (ClosedAccountingPeriod $refusal) => $this->parkForReview($refusal->message()),
     ok: fn () => null,
 );
-// "The ledger is closed through 2026-02-01T00:00Z and cannot accept an entry dated 2026-01-15T00:00Z."
+// "The ledger is closed through 2026-02-01T00:00:00Z and cannot accept an entry dated 2026-01-15T00:00:00Z."
 ```
 
 - A late fact is an expected outcome, so it comes back as `Err(ClosedAccountingPeriod)` and nothing is

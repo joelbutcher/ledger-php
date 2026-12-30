@@ -63,7 +63,7 @@ final class ExampleScriptsTest extends TestCase
                     'acme.ledger.journal_entry_posted',
                     'acme.ledger.accounting_period_closed',
                 ],
-                'late_entry' => 'The ledger is closed through 2026-02-01T00:00Z and cannot accept an entry dated 2026-01-15T00:00Z.',
+                'late_entry' => 'The ledger is closed through 2026-02-01T00:00:00Z and cannot accept an entry dated 2026-01-15T00:00:00Z.',
                 'unbalanced_entry' => 'Journal entry does not balance to zero for currency GBP: debits minus credits is GBP 45.00.',
             ],
             self::runExample('01-post-a-transaction.php'),
