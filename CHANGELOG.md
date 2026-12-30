@@ -11,7 +11,30 @@ upgrade note. From `v1.0.0` the package follows
 Each release's notes are written once, in its GitHub release, and added here automatically when the
 release is published.
 
-## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.1.2...HEAD)
+## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.2.0...HEAD)
+
+## [v0.2.0](https://github.com/joelbutcher/ledger-php/compare/v0.1.2...v0.2.0) - 2026-12-30
+
+`SourceAlreadyPosted` now means one thing: the posting is in the stored books, so a redelivered message is safe to acknowledge. It was also thrown in two cases where the posting had been lost. ([#2](https://github.com/joelbutcher/ledger-php/issues/2))
+
+### Added
+
+- `SourcePostedDifferently`: the source already posted different money, meaning other accounts, sides or amounts, or a reversal of another entry. A different date alone is still a repeat.
+- `LedgerNotReloaded`: this same ledger object recorded the source, so it can't tell whether it was saved. Load the ledger again and repeat the posting.
+
+### Changed
+
+- To compare postings, a ledger keeps a short digest of each one. It is worked out while loading and never stored. At 100,000 entries, loading took about 0.3 s longer and kept 6.5 MB more memory.
+
+### Upgrade note
+
+- A `catch (SourceAlreadyPosted)` no longer catches the two cases above. Let them fail the message, or catch `LedgerNotReloaded` and repeat the posting on a freshly loaded ledger.
+- If you record several postings on one ledger object before saving, a source repeated within that batch now throws `LedgerNotReloaded`, not `SourceAlreadyPosted`.
+- `LedgerPolicy::assertCanRecordTransaction()` and `assertCanRecordEntry()` take the posted fingerprint and whether this object recorded it, in place of one boolean. This only matters if you call the policy yourself.
+
+No stored format changes.
+
+**Full Changelog**: https://github.com/joelbutcher/ledger-php/compare/v0.1.2...v0.2.0
 
 ## [v0.1.2](https://github.com/joelbutcher/ledger-php/compare/v0.1.1...v0.1.2) - 2026-12-30
 
