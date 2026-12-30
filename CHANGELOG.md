@@ -11,7 +11,22 @@ upgrade note. From `v1.0.0` the package follows
 Each release's notes are written once, in its GitHub release, and added here automatically when the
 release is published.
 
-## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.3.0...HEAD)
+## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.3.1...HEAD)
+
+## [v0.3.1](https://github.com/joelbutcher/ledger-php/compare/v0.3.0...v0.3.1) - 2026-12-30
+
+An event can no longer be released without a stored name. One could be added while every check passed, and then fail on the first save. ([#4](https://github.com/joelbutcher/ledger-php/issues/4))
+
+### Added
+
+- `LedgerEventNames::EVENTS`, one typed list of every event and the last part of its stored name. The aggregate's only recording method takes its type from this list, so PHPStan rejects recording an event it lacks.
+- `LedgerClassNames::inflector()` takes the names of your own classes as an optional second argument. It refuses a class or a name used twice. A class can have several names: the first is written and all are read.
+
+### Upgrade note
+
+None. Every stored name is unchanged. If you merge `LedgerClassNames::map()` into a map of your own, consider passing your names to `inflector()` instead: in a merged map, a name used twice silently goes to the last class.
+
+**Full Changelog**: https://github.com/joelbutcher/ledger-php/compare/v0.3.0...v0.3.1
 
 ## [v0.3.0](https://github.com/joelbutcher/ledger-php/compare/v0.2.0...v0.3.0) - 2026-12-30
 
