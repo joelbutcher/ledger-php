@@ -111,8 +111,8 @@ inside a closed period. Everything else that can go wrong is a wiring mistake an
 Never ignore the result: an `Err` means nothing was recorded. Both methods are marked `#[\NoDiscard]`, so
 PHP 8.5 and later warn when it is ignored, and PHPStan reports it on every version.
 
-Each source can be posted **once**. A second entry for the same source throws `SourceAlreadyPosted`,
-because it would double-post. So the code that posts must be idempotent per source: give each entry a
+Each source can be posted **once**. Posting it again throws `SourceAlreadyPosted`, because it would
+double-post. So the code that posts must be idempotent per source: give each entry a
 stable source reference, such as `sale:{invoice id}`, and a redelivered message is refused instead of
 posted twice. Across processes, that promise rests on the
 [unique index](#storing-a-ledger).
@@ -130,8 +130,14 @@ try {
 }
 ```
 
-The ledger remembers which sources are taken, not what each one posted. An entry that reuses a source with
-a different amount gets the same refusal, so make sure your references can't collide.
+Two other refusals look similar but mean that the posting is **not** in the books. Neither is a
+`SourceAlreadyPosted`, so the consumer above fails on them instead of acknowledging the message:
+
+- `SourcePostedDifferently`: the source already posted different money. Your references collide, or your
+  posting rule changed between two deliveries. A different date is not different money, so an entry dated
+  "now" can be redelivered.
+- `LedgerNotReloaded`: this same `$ledger` object recorded the source, so the ledger can't tell whether it
+  was saved. Load the ledger again and repeat the posting.
 
 ### When two processes post at once
 
@@ -158,8 +164,9 @@ for ($attempt = 1; ; $attempt++) {
 }
 ```
 
-Never save the same `$ledger` object again after a failure: it is out of date. If you save inside a
-database transaction of your own, roll it back and repeat the whole transaction.
+Never save the same `$ledger` object again after a failure: it no longer holds the events, so saving it
+stores nothing. Posting the source on it again throws `LedgerNotReloaded`. If you save inside a database
+transaction of your own, roll it back and repeat the whole transaction.
 
 The ledger opens accounts as it first sees them (`{prefix}.ledger.account_opened`) and refuses the same
 code later with a different `AccountType`.
@@ -282,8 +289,9 @@ the cost grows in a straight line with the number of entries:
 | 10,000 | 0.15 s | 1.6 MB | 11.2 MB |
 | 100,000 | 1.39 s | 10.5 MB | 86.5 MB |
 
-Measured once on a laptop with PHP 8.5, SQLite and 5,000 accounts. Measure your own store before relying
-on these.
+Measured once at `v0.1.0`, on a laptop with PHP 8.5, SQLite and 5,000 accounts. From `v0.2.0` a ledger also
+remembers what each source posted, which adds about 0.3 s and 6.5 MB at 100,000 entries. Measure your own
+store before relying on these.
 
 Writers to one ledger also compete: each posting needs the next version, so two at once means one
 [retries](#when-two-processes-post-at-once).
@@ -315,7 +323,9 @@ stored shapes.
 | A zero or negative journal line, or a zero or negative transaction | `InvalidArgumentException` |
 | An id, account code, source reference, provenance reference or period label that is empty or not valid UTF-8 | `InvalidArgumentException` |
 | A provenance type that is not lower_snake_case | `InvalidArgumentException` |
-| A second entry for a source already posted | `SourceAlreadyPosted` (a `LogicException`) |
+| An entry already posted for its source | `SourceAlreadyPosted` (a `LogicException`) |
+| An entry whose source already posted different money | `SourcePostedDifferently` (a `LogicException`) |
+| A source recorded twice on one ledger object, without loading it again | `LedgerNotReloaded` (a `LogicException`) |
 | An amount that would not read back from storage the same, such as a custom currency scale | `LogicException`, or `UnsupportedTransactionType` for the transaction's own amount |
 | A transaction whose entry does not match it (other source, time, currency or amount) | `LogicException` |
 | A transaction-backed source passed to `recordEntry()`, or an entry whose source is not the one passed | `LogicException` |

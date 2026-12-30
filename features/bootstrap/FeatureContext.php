@@ -14,11 +14,11 @@ use EventSauce\EventSourcing\InMemoryMessageRepository;
 use EventSauce\EventSourcing\Serialization\ConstructingMessageSerializer;
 use JoelButcher\Ledger\Contracts\JournalSource;
 use JoelButcher\Ledger\Contracts\LedgerId;
+use JoelButcher\Ledger\Contracts\SourceAlreadyPosted;
 use JoelButcher\Ledger\Infra\Ledger;
 use JoelButcher\Ledger\Infra\LedgerClassNames;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Books;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\JsonRoundTripMessageRepository;
-use Psl\Str;
 
 /**
  * The storage round trip: a ledger written through a store that keeps JSON,
@@ -80,24 +80,20 @@ final class FeatureContext implements Context
         }
     }
 
-    #[Then('loading the ledger again refuses to post sale :reference a second time')]
-    public function loadingTheLedgerAgainRefuses(string $reference): void
+    #[Then('loading the ledger again refuses to post sale :reference for :amount GBP a second time')]
+    public function loadingTheLedgerAgainRefuses(string $reference, string $amount): void
     {
         $repository = $this->repository ?? throw new RuntimeException('The scenario has no ledger.');
         $reference = $reference !== '' ? $reference : throw new RuntimeException('A reference cannot be empty.');
-        $entry = Books::sale($reference);
+        $entry = Books::sale($reference, $amount);
 
         try {
             $repository
                 ->retrieve(self::id())
                 ->recordEntry(JournalSource::fromEvent($reference), $entry)
                 ->expect('open');
-        } catch (LogicException $refusal) {
-            if (Str\contains($refusal->getMessage(), 'has already been recorded')) {
-                return;
-            }
-
-            throw $refusal;
+        } catch (SourceAlreadyPosted) {
+            return;
         }
 
         throw new RuntimeException('The reloaded ledger posted the same sale twice.');

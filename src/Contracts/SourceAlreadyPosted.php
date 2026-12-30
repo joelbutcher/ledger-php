@@ -8,17 +8,17 @@ use LogicException;
 
 /**
  * Thrown when a posting names a {@see JournalSource} the ledger has already
- * posted. Nothing is recorded.
+ * posted, for the same money. Nothing is recorded.
  *
  * It has a class of its own because it is the one refusal a redelivered message
  * earns by being redelivered: a consumer can catch it and acknowledge the
  * message, without matching on text and without swallowing the other
  * `LogicException`s, which mean broken wiring.
  *
- * It says only that the source is taken. The ledger remembers sources, not what
- * each one posted, so it cannot tell a repeat of the same entry from a different
- * entry that reuses the source. If that can happen in your system, compare the
- * two before treating this as success.
+ * It means the posting is in the stored books. The ledger object was loaded with it,
+ * and it moved the same money, whatever its date. The two cases that only look like
+ * a repeat have classes of their own: {@see SourcePostedDifferently}, and
+ * {@see LedgerNotReloaded} for a posting that may never have been saved.
  */
 final class SourceAlreadyPosted extends LogicException
 {

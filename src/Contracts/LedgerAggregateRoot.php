@@ -32,6 +32,8 @@ interface LedgerAggregateRoot extends AggregateRoot
      * outcomes to handle.
      *
      * @throws SourceAlreadyPosted when the transaction is already recorded, as it is when a message is redelivered
+     * @throws SourcePostedDifferently when its source already posted different money
+     * @throws LedgerNotReloaded when this same object recorded the source, so it may not be saved
      *
      * @return Result<JournalSource, ClosedAccountingPeriod> `Ok` with the source the
      *         posting is recorded under — the ledger's dedup key for it, returned
@@ -47,7 +49,9 @@ interface LedgerAggregateRoot extends AggregateRoot
      * fact, such as a sale being agreed. The entry must carry `$source`, and a
      * transaction source is refused: those go through {@see recordTransaction()}.
      *
-     * @throws SourceAlreadyPosted when an entry is already posted for `$source`
+     * @throws SourceAlreadyPosted when the entry is already posted for `$source`
+     * @throws SourcePostedDifferently when `$source` already posted different money
+     * @throws LedgerNotReloaded when this same object recorded `$source`, so it may not be saved
      *
      * @return Result<JournalSource, ClosedAccountingPeriod>
      */

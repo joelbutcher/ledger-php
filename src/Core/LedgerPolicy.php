@@ -10,7 +10,9 @@ use JoelButcher\Ledger\Contracts\AccountReference;
 use JoelButcher\Ledger\Contracts\AccountType;
 use JoelButcher\Ledger\Contracts\JournalEntry;
 use JoelButcher\Ledger\Contracts\JournalSource;
+use JoelButcher\Ledger\Contracts\LedgerNotReloaded;
 use JoelButcher\Ledger\Contracts\SourceAlreadyPosted;
+use JoelButcher\Ledger\Contracts\SourcePostedDifferently;
 use JoelButcher\Ledger\Contracts\Transaction;
 use LogicException;
 
@@ -23,8 +25,10 @@ use LogicException;
  * the entry and your outbox deduplicates the source, so a mismatched entry or a
  * second recording of the same source means broken wiring. The second recording
  * has a class of its own, {@see SourceAlreadyPosted}, so a consumer can tell a
- * redelivered message from the rest. The aggregate derives the already-recorded
- * flag from its own stream and passes it in.
+ * redelivered message from the rest. It is thrown only when the posting is certainly
+ * in the stored books; {@see SourcePostedDifferently} and {@see LedgerNotReloaded}
+ * are the cases that only look like a repeat. The aggregate keeps what each source
+ * posted, and passes it in.
  *
  * Recording a transaction first asks
  * {@see TransactionTypeRegistry::assertRecordable()} whether its type would
@@ -45,22 +49,36 @@ use LogicException;
  */
 final class LedgerPolicy
 {
+    /**
+     * @param ?string $postedFingerprint the {@see EntryFingerprint} of what the entry's source already posted,
+     *                                   or null when it has posted nothing
+     * @param bool $recordedHere whether that posting was recorded by this ledger object, rather than loaded
+     */
     public static function assertCanRecordTransaction(
         Transaction $transaction,
         JournalEntry $entry,
-        bool $alreadyRecorded,
+        ?string $postedFingerprint,
+        bool $recordedHere,
     ): void {
         TransactionTypeRegistry::global()->assertRecordable($transaction);
         LedgerPostingRules::assertPostsTransaction($transaction, $entry);
         LedgerPostingRules::assertAmountsReadBack($entry);
-        self::assertNotAlreadyRecorded($alreadyRecorded, $entry->source);
+        self::assertSourceIsFree($entry, $postedFingerprint, $recordedHere);
     }
 
-    public static function assertCanRecordEntry(JournalSource $source, JournalEntry $entry, bool $alreadyRecorded): void
-    {
+    /**
+     * @param ?string $postedFingerprint see {@see self::assertCanRecordTransaction()}
+     * @param bool $recordedHere see {@see self::assertCanRecordTransaction()}
+     */
+    public static function assertCanRecordEntry(
+        JournalSource $source,
+        JournalEntry $entry,
+        ?string $postedFingerprint,
+        bool $recordedHere,
+    ): void {
         LedgerPostingRules::assertBacksEventSource($source, $entry);
         LedgerPostingRules::assertAmountsReadBack($entry);
-        self::assertNotAlreadyRecorded($alreadyRecorded, $source);
+        self::assertSourceIsFree($entry, $postedFingerprint, $recordedHere);
     }
 
     public static function assertCanClosePeriod(AccountingPeriod $period, ?Instant $closedThrough): void
@@ -119,10 +137,27 @@ final class LedgerPolicy
         }
     }
 
-    private static function assertNotAlreadyRecorded(bool $alreadyRecorded, JournalSource $source): void
-    {
-        if ($alreadyRecorded) {
-            throw new SourceAlreadyPosted($source);
+    /**
+     * A posting this object recorded may never have been saved, so that is asked
+     * first: after a reload, either of the other two answers may turn out wrong.
+     */
+    private static function assertSourceIsFree(
+        JournalEntry $entry,
+        ?string $postedFingerprint,
+        bool $recordedHere,
+    ): void {
+        if ($postedFingerprint === null) {
+            return;
         }
+
+        if ($recordedHere) {
+            throw new LedgerNotReloaded($entry->source);
+        }
+
+        if ($postedFingerprint !== EntryFingerprint::of($entry)) {
+            throw new SourcePostedDifferently($entry->source);
+        }
+
+        throw new SourceAlreadyPosted($entry->source);
     }
 }
