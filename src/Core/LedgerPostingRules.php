@@ -10,9 +10,11 @@ use JoelButcher\Ledger\Contracts\AccountingPeriod;
 use JoelButcher\Ledger\Contracts\ClosedAccountingPeriod;
 use JoelButcher\Ledger\Contracts\JournalEntry;
 use JoelButcher\Ledger\Contracts\JournalSource;
+use JoelButcher\Ledger\Contracts\Shared\InstantText;
 use JoelButcher\Ledger\Contracts\Transaction;
 use JoelButcher\Ledger\Core\Shared\PayloadValues;
 use LogicException;
+use Psl\Str;
 
 /**
  * Consistency checks between a journal entry and what it claims to post.
@@ -116,9 +118,10 @@ final class LedgerPostingRules
     public static function assertCloseMovesForward(AccountingPeriod $period, ?Instant $closedThrough): void
     {
         if ($closedThrough !== null && !$period->closesAt->isAfter($closedThrough)) {
-            throw new LogicException(
-                "The ledger is already closed through {$closedThrough}; a close must move forward.",
-            );
+            throw new LogicException(Str\format(
+                'The ledger is already closed through %s; a close must move forward.',
+                InstantText::of($closedThrough),
+            ));
         }
     }
 

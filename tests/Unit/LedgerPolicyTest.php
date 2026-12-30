@@ -63,7 +63,7 @@ final class LedgerPolicyTest extends TestCase
     {
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage(
-            'The ledger is already closed through 2026-01-01T00:00Z; a close must move forward.',
+            'The ledger is already closed through 2026-01-01T00:00:00Z; a close must move forward.',
         );
 
         LedgerPolicy::assertCanClosePeriod(

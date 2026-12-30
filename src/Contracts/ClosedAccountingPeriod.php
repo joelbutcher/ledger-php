@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JoelButcher\Ledger\Contracts;
 
 use Brick\DateTime\Instant;
+use JoelButcher\Ledger\Contracts\Shared\InstantText;
 
 /**
  * A posting was refused because it is dated behind the close boundary.
@@ -41,8 +42,11 @@ final readonly class ClosedAccountingPeriod
     public function message(): string
     {
         return (
-            "The ledger is closed through {$this->closedThrough} "
-            . "and cannot accept an entry dated {$this->occurredAt}."
+            'The ledger is closed through '
+            . InstantText::of($this->closedThrough)
+            . ' and cannot accept an entry dated '
+            . InstantText::of($this->occurredAt)
+            . '.'
         );
     }
 }
