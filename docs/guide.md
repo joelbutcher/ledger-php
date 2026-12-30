@@ -231,6 +231,10 @@ is the transaction's time, every line is in the transaction's currency, and each
 `amountPerSide()`. A transaction whose type is not registered is refused with
 `UnsupportedTransactionType`, because it could not be read back.
 
+What the ledger records is the transaction as its codec reads it back, not the object you passed. Changing
+that object afterwards changes nothing in the books. If you implement `Contracts\Transaction` yourself, its
+`money()` must be positive too: the ledger refuses one that isn't.
+
 [`examples/01-post-a-transaction.php`](../examples/01-post-a-transaction.php) runs this end to end.
 
 ## Accounting periods
@@ -322,7 +326,7 @@ stored shapes.
 |---|---|
 | An entry dated before the close boundary | `Err(ClosedAccountingPeriod)`, nothing recorded |
 | Lines that do not balance per currency, or no lines | `UnbalancedJournalEntry` from `JournalEntry::of()` |
-| A zero or negative journal line, or a zero or negative transaction | `InvalidArgumentException` |
+| A zero or negative journal line, or a zero or negative `PostedTransaction` | `InvalidArgumentException` |
 | An id, account code, source reference, provenance reference or period label that is empty or not valid UTF-8 | `InvalidArgumentException` |
 | A provenance type that is not lower_snake_case | `InvalidArgumentException` |
 | An entry already posted for its source | `SourceAlreadyPosted` (a `LogicException`) |
@@ -330,6 +334,7 @@ stored shapes.
 | A source recorded twice on one ledger object, without loading it again | `LedgerNotReloaded` (a `LogicException`) |
 | An amount that would not read back from storage the same, such as a custom currency scale | `LogicException`, or `UnsupportedTransactionType` for the transaction's own amount |
 | A transaction whose entry does not match it (other source, time, currency or amount) | `LogicException` |
+| A transaction of your own class whose `money()` is zero or negative | `LogicException` |
 | A transaction-backed source passed to `recordEntry()`, or an entry whose source is not the one passed | `LogicException` |
 | An account code seen again with a different `AccountType` | `LogicException` |
 | A reversal that keeps the source it reverses | `LogicException` |

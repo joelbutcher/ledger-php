@@ -24,6 +24,7 @@ use JoelButcher\Ledger\Tests\Contract\Fixtures\Transfer;
 use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psl\Collection\Vector;
 
@@ -98,6 +99,38 @@ final class LedgerPostingRulesTest extends TestCase
         LedgerPostingRules::assertCloseMovesForward(
             new AccountingPeriod('2025-11', Instant::of(1_764_547_200)),
             Instant::of(1_767_225_600),
+        );
+    }
+
+    #[Test]
+    public function aFactThatMovesAPositiveAmountIsAccepted(): void
+    {
+        LedgerPostingRules::assertMovesMoney(self::memoOf('0.01'));
+        $this->expectNotToPerformAssertions();
+    }
+
+    #[Test]
+    #[TestWith(['0.00'])]
+    #[TestWith(['-10.00'])]
+    public function aFactThatMovesNothingOrLessIsRefused(string $amount): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage(
+            "The transaction's amount is GBP {$amount}, and it must be strictly positive: its type says which way "
+            . 'the money runs.',
+        );
+
+        LedgerPostingRules::assertMovesMoney(self::memoOf($amount));
+    }
+
+    private static function memoOf(string $amount): MemoTransaction
+    {
+        return new MemoTransaction(
+            TransactionId::fromString('txn-1'),
+            new MemoTransfer(),
+            Money::of($amount, 'GBP'),
+            'a memo',
+            Instant::of(1_750_000_000),
         );
     }
 

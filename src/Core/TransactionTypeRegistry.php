@@ -214,16 +214,19 @@ final class TransactionTypeRegistry
      * refused here, while the fact is still only in memory.
      *
      * The ledger calls this before it records anything, so a refused fact leaves
-     * nothing recorded. It runs the whole {@see encode()} and discards the result:
-     * the same encode runs again when the fact is serialized, but by then the
-     * aggregate has already recorded it, and a refusal there would leave a root
-     * whose state and version moved for a fact that can never be saved.
+     * nothing recorded. The same encode runs again when the fact is serialized, but
+     * by then the aggregate has already recorded it, and a refusal there would leave
+     * a root whose state and version moved for a fact that can never be saved.
+     *
+     * Record the fact this returns, not the one passed in. It is the one replay will
+     * read, and nobody else holds it: a caller's own fact may still change between
+     * being checked here and being encoded again for the store.
      *
      * @throws UnsupportedTransactionType when the type is retired, unregistered or registered to another class, the
      *     codec does not support the fact, or the codec writes a `type` other than the wire name, a payload that
      *     JSON cannot hold, or one it does not read back as the same fact (programmer error)
      */
-    public function assertRecordable(Transaction $transaction): void
+    public function assertRecordable(Transaction $transaction): Transaction
     {
         $type = $transaction->type();
         $wireName = $this->wireNameOf($type);
@@ -247,7 +250,8 @@ final class TransactionTypeRegistry
         }
 
         try {
-            $readBack = Json\encode($this->encode($this->decode(Json\decode($stored))));
+            $fact = $this->decode(Json\decode($stored));
+            $readBack = Json\encode($this->encode($fact));
         } catch (Throwable $exception) {
             throw UnsupportedTransactionType::codecRefuses(
                 $this->codecs[$wireName]::class,
@@ -265,6 +269,8 @@ final class TransactionTypeRegistry
                 'the fact it reads back encodes to a different payload, so replay would change it',
             );
         }
+
+        return $fact;
     }
 
     /**

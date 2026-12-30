@@ -60,6 +60,22 @@ final class LedgerPostingRules
     }
 
     /**
+     * {@see Transaction} is an interface, so a class of your own may report an amount
+     * that {@see \JoelButcher\Ledger\Contracts\PostedTransaction} would refuse. The
+     * type says which way the money runs, so a negative amount would say it twice, and
+     * a projection built on the fact would disagree with the books.
+     */
+    public static function assertMovesMoney(Transaction $transaction): void
+    {
+        if (!$transaction->money()->isPositive()) {
+            throw new LogicException(
+                "The transaction's amount is {$transaction->money()}, and it must be strictly positive: its type "
+                . 'says which way the money runs.',
+            );
+        }
+    }
+
+    /**
      * Every amount must read back from storage as it was written, or the entry
      * would be recorded and the ledger could never be loaded again; see
      * {@see PayloadValues::readsBack()}.
