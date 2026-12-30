@@ -11,7 +11,31 @@ upgrade note. From `v1.0.0` the package follows
 Each release's notes are written once, in its GitHub release, and added here automatically when the
 release is published.
 
-## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.2.0...HEAD)
+## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.3.0...HEAD)
+
+## [v0.3.0](https://github.com/joelbutcher/ledger-php/compare/v0.2.0...v0.3.0) - 2026-12-30
+
+A ledger can no longer be stored under PHP class names by accident. EventSauce makes a stored name from the PHP class wherever it is given no inflector, without an error, and what is stored can't be renamed. ([#3](https://github.com/joelbutcher/ledger-php/issues/3))
+
+### Added
+
+- `Infra\EventSourcedLedgerRepository`, the first implementation of `Contracts\LedgerRepository`. It **requires** the inflector, passes it everywhere the ledger needs it, and refuses one that doesn't give every ledger class its ledger name, before anything is saved. It also takes an optional message dispatcher and a decorator for headers of your own.
+- `LedgerClassNames::assertNamedBy()`, the same check on its own. Call it from a test if you build the inflector from your own map: it fails when a new version adds a class your map lacks.
+
+### Changed
+
+- The guide, README and examples use the new repository.
+- `LedgerRepository::retrieve()` declares that it returns a `LedgerAggregateRoot`.
+
+### Upgrade note
+
+Recommended: replace `EventSourcedAggregateRootRepository` with `EventSourcedLedgerRepository`. What it stores is the same. Keep giving your message serializer the same inflector.
+
+If you implement `LedgerRepository` yourself, declare `retrieve(): LedgerAggregateRoot`.
+
+No stored format changes.
+
+**Full Changelog**: https://github.com/joelbutcher/ledger-php/compare/v0.2.0...v0.3.0
 
 ## [v0.2.0](https://github.com/joelbutcher/ledger-php/compare/v0.1.2...v0.2.0) - 2026-12-30
 
