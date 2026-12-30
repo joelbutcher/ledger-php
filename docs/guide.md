@@ -56,25 +56,27 @@ $messageRepository = new DoctrineMessageRepository(
 What the ledger needs from you is a **prefix** for its stored names, chosen once and never changed:
 
 ```php
-use EventSauce\EventSourcing\DefaultHeadersDecorator;
-use EventSauce\EventSourcing\EventSourcedAggregateRootRepository;
-use JoelButcher\Ledger\Infra\Ledger;
+use JoelButcher\Ledger\Infra\EventSourcedLedgerRepository;
 use JoelButcher\Ledger\Infra\LedgerClassNames;
 
-$inflector = LedgerClassNames::inflector('acme');
-
-$ledgers = new EventSourcedAggregateRootRepository(
-    Ledger::class,
+$ledgers = new EventSourcedLedgerRepository(
     $messageRepository,                       // your event store
-    null,
-    new DefaultHeadersDecorator($inflector),
-    $inflector,
+    LedgerClassNames::inflector('acme'),
 );
 ```
 
+It also takes an optional message dispatcher, to feed projections, and a message decorator, to add headers of
+your own such as an actor or a correlation id. Type-hint `Contracts\LedgerRepository` where you use it.
+
+Use this repository rather than EventSauce's `EventSourcedAggregateRootRepository`. Without an inflector,
+EventSauce makes stored names from PHP class names and says nothing, and what is stored can't be renamed. This
+one requires the inflector and refuses any that doesn't give the ledger's classes their names. It can't see
+inside your message repository, so give your serializer the same inflector, as above.
+
 With the prefix `acme`, the ledger's events are stored as `acme.ledger.journal_entry_posted` and so on,
 its id type as `acme.ledger_id` and the aggregate as `acme.ledger`. If your store holds other
-aggregates too, merge `LedgerClassNames::map('acme')` into your own class-name map. The
+aggregates too, merge `LedgerClassNames::map('acme')` into your own class-name map, and build one inflector
+from it for both the serializer and the repository. The
 [reference](reference/event-names.md) lists every name.
 
 At boot, register every transaction type the ledger may store, before the first stream is read. See
