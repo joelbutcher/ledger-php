@@ -108,6 +108,9 @@ There are two ways to post:
 Both return `Result<JournalSource, ClosedAccountingPeriod>`. The only expected refusal is an entry dated
 inside a closed period. Everything else that can go wrong is a wiring mistake and throws.
 
+Never ignore the result: an `Err` means nothing was recorded. Both methods are marked `#[\NoDiscard]`, so
+PHP 8.5 and later warn when it is ignored, and PHPStan reports it on every version.
+
 Each source can be posted **once**. A second entry for the same source throws `SourceAlreadyPosted`,
 because it would double-post. So the code that posts must be idempotent per source: give each entry a
 stable source reference, such as `sale:{invoice id}`, and a redelivered message is refused instead of
@@ -253,11 +256,13 @@ Entries are never amended. Post the mirror image instead:
 ```php
 $reversal = $wrongEntry->reversedAs(JournalSource::fromEvent('sale:inv-1:reversed'), $now);
 
-$ledger->recordEntry($reversal->source, $reversal);
+$ledger->recordEntry($reversal->source, $reversal)
+    ->expect('the books are open');     // in production, handle Err(ClosedAccountingPeriod)
 ```
 
 `reversedAs()` swaps every line's side and gives the reversal its own source (passing the original
-source throws). The reversal is dated like any other entry, so a closed period refuses it too.
+source throws). The reversal is dated like any other entry, so a closed period refuses it too, and the
+mistake then stays uncorrected until you post the reversal into an open one.
 
 The reversal also stores the source of the entry it undoes, as `$reversal->reverses`, so an auditor can
 follow a correction back to its original. For a correction that is not a full mirror image, build the
