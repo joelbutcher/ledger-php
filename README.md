@@ -67,9 +67,12 @@ $ledgers->persist($ledger);
 Store it under names of your own choosing, with a prefix you pick once and keep:
 
 ```php
+use JoelButcher\Ledger\Infra\EventSourcedLedgerRepository;
 use JoelButcher\Ledger\Infra\LedgerClassNames;
 
 $inflector = LedgerClassNames::inflector('acme');   // acme.ledger.journal_entry_posted, acme.ledger_id, ...
+
+$ledgers = new EventSourcedLedgerRepository($messageRepository, $inflector);
 ```
 
 ## Documentation

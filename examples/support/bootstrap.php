@@ -16,14 +16,13 @@ declare(strict_types=1);
 
 namespace JoelButcher\Ledger\Examples\Support;
 
-use EventSauce\EventSourcing\DefaultHeadersDecorator;
-use EventSauce\EventSourcing\EventSourcedAggregateRootRepository;
 use EventSauce\EventSourcing\Header;
 use EventSauce\EventSourcing\InMemoryMessageRepository;
 use EventSauce\EventSourcing\Serialization\ConstructingMessageSerializer;
 use JoelButcher\Ledger\Contracts\JournalEntry;
 use JoelButcher\Ledger\Contracts\LedgerId;
-use JoelButcher\Ledger\Infra\Ledger;
+use JoelButcher\Ledger\Contracts\LedgerRepository;
+use JoelButcher\Ledger\Infra\EventSourcedLedgerRepository;
 use JoelButcher\Ledger\Infra\LedgerClassNames;
 use Psl\IO;
 use Psl\Json;
@@ -45,23 +44,13 @@ const PREFIX = 'acme';
 /**
  * An in-memory event store and a ledger repository over it.
  *
- * @return array{InMemoryMessageRepository, EventSourcedAggregateRootRepository<Ledger>}
+ * @return array{InMemoryMessageRepository, LedgerRepository}
  */
 function in_memory_ledgers(): array
 {
-    $inflector = LedgerClassNames::inflector(PREFIX);
     $messages = new InMemoryMessageRepository();
 
-    return [
-        $messages,
-        new EventSourcedAggregateRootRepository(
-            Ledger::class,
-            $messages,
-            null,
-            new DefaultHeadersDecorator($inflector),
-            $inflector,
-        ),
-    ];
+    return [$messages, new EventSourcedLedgerRepository($messages, LedgerClassNames::inflector(PREFIX))];
 }
 
 /**
