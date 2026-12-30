@@ -24,6 +24,7 @@ use JoelButcher\Ledger\Contracts\UnsupportedTransactionType;
 use JoelButcher\Ledger\Core\EntryFingerprint;
 use JoelButcher\Ledger\Core\LedgerPolicy;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Books;
+use JoelButcher\Ledger\Tests\Contract\Fixtures\MemoTransaction;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\MemoTransfer;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\NamedType;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Transfer;
@@ -73,10 +74,38 @@ final class LedgerPolicyTest extends TestCase
     }
 
     #[Test]
-    public function aTransactionThatMatchesAndIsUnrecordedCanBeRecorded(): void
+    public function aTransactionThatMatchesAndIsUnrecordedIsRecordedAsACopy(): void
     {
-        LedgerPolicy::assertCanRecordTransaction($this->transaction(), $this->matchingEntry(), null, false);
-        $this->expectNotToPerformAssertions();
+        $transaction = $this->transaction();
+        $fact = LedgerPolicy::assertCanRecordTransaction($transaction, $this->matchingEntry(), null, false);
+
+        self::assertNotSame($transaction, $fact);
+        self::assertEquals($transaction, $fact);
+    }
+
+    /**
+     * The entry is right, because each side moves the amount plus a fee, so only the
+     * check on the fact's own amount can refuse it.
+     */
+    #[Test]
+    public function aTransactionWithANegativeAmountIsRefusedEvenWhenItsEntryIsRight(): void
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage("The transaction's amount is GBP -10.00");
+
+        LedgerPolicy::assertCanRecordTransaction(
+            new MemoTransaction(
+                TransactionId::fromString('txn-1'),
+                new MemoTransfer(),
+                Money::of('-10.00', 'GBP'),
+                'a memo',
+                Instant::of(1_750_000_000),
+                Money::of('52.00', 'GBP'),
+            ),
+            $this->matchingEntry(),
+            null,
+            false,
+        );
     }
 
     #[Test]

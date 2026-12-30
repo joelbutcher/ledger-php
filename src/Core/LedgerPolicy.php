@@ -53,17 +53,23 @@ final class LedgerPolicy
      * @param ?string $postedFingerprint the {@see EntryFingerprint} of what the entry's source already posted,
      *                                   or null when it has posted nothing
      * @param bool $recordedHere whether that posting was recorded by this ledger object, rather than loaded
+     *
+     * @return Transaction the fact to record: the transaction as its codec reads it back, which is what every
+     *                     check here was made on. The one passed in may still change before it is saved.
      */
     public static function assertCanRecordTransaction(
         Transaction $transaction,
         JournalEntry $entry,
         ?string $postedFingerprint,
         bool $recordedHere,
-    ): void {
-        TransactionTypeRegistry::global()->assertRecordable($transaction);
-        LedgerPostingRules::assertPostsTransaction($transaction, $entry);
+    ): Transaction {
+        $fact = TransactionTypeRegistry::global()->assertRecordable($transaction);
+        LedgerPostingRules::assertPostsTransaction($fact, $entry);
         LedgerPostingRules::assertAmountsReadBack($entry);
         self::assertSourceIsFree($entry, $postedFingerprint, $recordedHere);
+        LedgerPostingRules::assertMovesMoney($fact);
+
+        return $fact;
     }
 
     /**

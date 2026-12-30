@@ -66,7 +66,7 @@ final class Ledger implements LedgerAggregateRoot
     public function recordTransaction(Transaction $transaction, JournalEntry $entry): Result
     {
         $key = $this->sourceKey($entry->source);
-        LedgerPolicy::assertCanRecordTransaction(
+        $fact = LedgerPolicy::assertCanRecordTransaction(
             $transaction,
             $entry,
             $this->postedSources[$key] ?? null,
@@ -81,7 +81,7 @@ final class Ledger implements LedgerAggregateRoot
 
         $this->openAccountsFor($entry);
 
-        $this->record(new TransactionRecorded($transaction));
+        $this->record(new TransactionRecorded($fact));
         $this->record(new JournalEntryPosted($entry));
         $this->sourcesRecordedHere[$key] = true;
 

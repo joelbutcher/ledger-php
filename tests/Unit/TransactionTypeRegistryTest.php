@@ -151,10 +151,13 @@ final class TransactionTypeRegistryTest extends TestCase
     }
 
     #[Test]
-    public function aFactItsCodecSupportsIsRecordable(): void
+    public function aFactItsCodecSupportsIsRecordableAsTheCopyReplayWillRead(): void
     {
-        self::fixtures()->assertRecordable(self::transaction(new Transfer()));
-        $this->expectNotToPerformAssertions();
+        $fact = self::transaction(new Transfer());
+        $recordable = self::fixtures()->assertRecordable($fact);
+
+        self::assertNotSame($fact, $recordable);
+        self::assertSame(self::fixtures()->encode($fact), self::fixtures()->encode($recordable));
     }
 
     #[Test]
