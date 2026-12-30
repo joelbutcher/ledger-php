@@ -11,7 +11,27 @@ upgrade note. From `v1.0.0` the package follows
 Each release's notes are written once, in its GitHub release, and added here automatically when the
 release is published.
 
-## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.3.4...HEAD)
+## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.4.0...HEAD)
+
+## [v0.4.0](https://github.com/joelbutcher/ledger-php/compare/v0.3.4...v0.4.0) - 2026-12-30
+
+Books that hold a withdrawn currency, such as the Croatian kuna, can now be loaded on every supported version of `brick/money`. ([#14](https://github.com/joelbutcher/ledger-php/issues/14))
+
+### Changed
+
+- The minimum `brick/money` is 0.11.2. Version 0.10.3 lacks 48 currencies that later versions know, and a ledger holding one of them couldn't be loaded with it.
+
+### Upgrade note
+
+`brick/money` 0.10 is no longer supported. Update to 0.11.2 or later before you update the ledger.
+
+No PHP signature or stored format changes.
+
+### What's Changed
+
+* Require a brick/money that knows every currency by @joelbutcher in https://github.com/joelbutcher/ledger-php/pull/30
+
+**Full Changelog**: https://github.com/joelbutcher/ledger-php/compare/v0.3.4...v0.4.0
 
 ## [v0.3.4](https://github.com/joelbutcher/ledger-php/compare/v0.3.3...v0.3.4) - 2026-12-30
 
