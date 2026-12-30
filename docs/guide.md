@@ -132,6 +132,9 @@ try {
 }
 ```
 
+That holds whatever has changed since the posting was stored: a source in the books is reported as a repeat
+even when its transaction type has been retired or its period closed.
+
 Two other refusals look similar but mean that the posting is **not** in the books. Neither is a
 `SourceAlreadyPosted`, so the consumer above fails on them instead of acknowledging the message:
 
@@ -253,7 +256,8 @@ $ledger->recordEntry($lateEntry->source, $lateEntry)->match(
 ```
 
 - A late fact is an expected outcome, so it comes back as `Err(ClosedAccountingPeriod)` and nothing is
-  recorded. Deciding which open period it belongs in is an accounting judgement; the ledger will not
+  recorded. A wiring mistake in the same entry, such as an account of the wrong type, throws first.
+  Deciding which open period it belongs in is an accounting judgement; the ledger will not
   guess.
 - Closes only move forward. Closing at or before the current boundary throws.
 - **A close is permanent.** There is no reopen. The ledger has no clock, so it can't tell that a date is

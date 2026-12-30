@@ -23,11 +23,14 @@ use JoelButcher\Ledger\Contracts\TransactionType;
 use JoelButcher\Ledger\Contracts\UnsupportedTransactionType;
 use JoelButcher\Ledger\Core\EntryFingerprint;
 use JoelButcher\Ledger\Core\LedgerPolicy;
+use JoelButcher\Ledger\Core\TransactionTypeRegistry;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Books;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\MemoTransaction;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\MemoTransfer;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\NamedType;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Transfer;
+use JoelButcher\Ledger\Tests\Contract\Fixtures\UnstoredFeeCodec;
+use JoelButcher\Ledger\Tests\Contract\Fixtures\UnstoredFeeTransfer;
 use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -274,6 +277,48 @@ final class LedgerPolicyTest extends TestCase
         LedgerPolicy::assertCanRecordTransaction(
             $this->transaction(),
             $this->entry(JournalSource::fromTransaction(TransactionId::fromString('txn-2'))),
+            null,
+            false,
+        );
+    }
+
+    /**
+     * A source already posted answers "a repeat" only for an entry that belongs to the
+     * transaction, or a caller's mix-up would be acknowledged as a redelivery.
+     */
+    #[Test]
+    public function anotherTransactionsPostedEntryIsNotReportedAsARepeat(): void
+    {
+        $entry = $this->entry(JournalSource::fromTransaction(TransactionId::fromString('txn-2')));
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The journal entry does not belong to the transaction being recorded.');
+
+        LedgerPolicy::assertCanRecordTransaction($this->transaction(), $entry, EntryFingerprint::of($entry), false);
+    }
+
+    /**
+     * The entry matches the caller's fact, whose fee its codec never writes. The fact
+     * that replay reads would post less than the entry stored beside it.
+     */
+    #[Test]
+    public function anEntryThatMatchesOnlyWhatTheCodecDoesNotStoreIsRefused(): void
+    {
+        TransactionTypeRegistry::registerApplication(new UnstoredFeeCodec(), new UnstoredFeeTransfer());
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The journal entry total does not match the transaction amount.');
+
+        LedgerPolicy::assertCanRecordTransaction(
+            new MemoTransaction(
+                TransactionId::fromString('txn-1'),
+                new UnstoredFeeTransfer(),
+                Money::of('40.00', 'GBP'),
+                'a memo',
+                Instant::of(1_750_000_000),
+                Money::of('2.00', 'GBP'),
+            ),
+            $this->matchingEntry(),
             null,
             false,
         );
