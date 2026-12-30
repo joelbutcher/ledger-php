@@ -11,7 +11,31 @@ upgrade note. From `v1.0.0` the package follows
 Each release's notes are written once, in its GitHub release, and added here automatically when the
 release is published.
 
-## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.3.2...HEAD)
+## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.3.3...HEAD)
+
+## [v0.3.3](https://github.com/joelbutcher/ledger-php/compare/v0.3.2...v0.3.3) - 2026-12-30
+
+What the ledger stores is now exactly what it checked. A fact of your own class could be changed between recording and saving, and the changed amount was stored beside a correct entry. ([#12](https://github.com/joelbutcher/ledger-php/issues/12))
+
+### Fixed
+
+- `recordTransaction()` records the fact as its codec reads it back, not the object you passed.
+- A transaction whose `money()` is zero or negative is refused, whatever class it is. Only `PostedTransaction` checked this before.
+
+### Upgrade note
+
+This only matters if you implement `Contracts\Transaction` yourself:
+
+- A fact with a zero or negative `money()` now throws a `LogicException`. Let the type's direction say which way the money runs. Facts already stored still load.
+- The event a ledger releases holds the fact as your codec decodes it, so don't compare it with your own object using `===`.
+
+No stored format changes.
+
+### What's Changed
+
+* Record the fact that was checked, not the caller's object by @joelbutcher in https://github.com/joelbutcher/ledger-php/pull/28
+
+**Full Changelog**: https://github.com/joelbutcher/ledger-php/compare/v0.3.2...v0.3.3
 
 ## [v0.3.2](https://github.com/joelbutcher/ledger-php/compare/v0.3.1...v0.3.2) - 2026-12-30
 
