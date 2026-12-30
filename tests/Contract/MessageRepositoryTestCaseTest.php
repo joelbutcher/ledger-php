@@ -14,7 +14,7 @@ use JoelButcher\Ledger\Tests\Contract\Fixtures\InMemoryStoreTestCase;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\StoreFault;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\StoreWithAFault;
 use PHPUnit\Framework\AssertionFailedError;
-use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -26,7 +26,7 @@ use RuntimeException;
  *
  * @see https://github.com/joelbutcher/ledger-php/issues/15
  */
-#[CoversNothing]
+#[CoversClass(MessageRepositoryTestCase::class)]
 final class MessageRepositoryTestCaseTest extends TestCase
 {
     #[Test]

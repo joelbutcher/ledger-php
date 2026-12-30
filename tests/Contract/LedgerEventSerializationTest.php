@@ -32,14 +32,15 @@ use JoelButcher\Ledger\Tests\Contract\Fixtures\MemoTransfer;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\RetiredTransfer;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\VersionCheckingMessageRepository;
 use LogicException;
-use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psl\Collection\Vector;
 use Psl\Iter;
 use RuntimeException;
 
-#[CoversNothing]
+#[CoversClass(Ledger::class)]
+#[CoversClass(LedgerClassNames::class)]
 final class LedgerEventSerializationTest extends TestCase
 {
     protected function setUp(): void

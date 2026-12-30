@@ -11,7 +11,7 @@ use JoelButcher\Ledger\Contracts\JournalSource;
 use JoelButcher\Ledger\Contracts\LedgerId;
 use JoelButcher\Ledger\Infra\Ledger;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Books;
-use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\Attributes\Test;
@@ -26,7 +26,7 @@ use PHPUnit\Framework\TestCase;
  *
  * @see https://github.com/joelbutcher/ledger-php/issues/1
  */
-#[CoversNothing]
+#[CoversClass(Ledger::class)]
 final class IgnoredPostingRefusalTest extends TestCase
 {
     protected function setUp(): void

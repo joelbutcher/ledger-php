@@ -17,10 +17,10 @@ the extension points.
 composer format / format:check   # mago fmt
 composer lint / lint:fix         # mago lint
 composer test:types              # phpstan level max (src, tests, examples)
-composer test:unit               # phpunit with a 100% line-coverage gate (src/Contracts, src/Core)
+composer test:unit               # phpunit with a 100% line-coverage gate (all of src)
 composer test:features           # behat --strict
 composer test:guard              # layering perimeter (mago guard via tools/run-mago-perimeter.php)
-composer test:mutation           # infection: zero escaped AND zero uncovered mutants
+composer test:mutation           # infection over all of src: zero escaped AND zero uncovered mutants
 composer before-stopping         # the full gate, in CI order. Must pass before a PR.
 ```
 
@@ -123,10 +123,14 @@ it.
 ## Test suites
 
 - `tests/Unit`: pure Core/Contracts logic and the registry.
-- `tests/Contract`: the aggregate against EventSauce, serialization round trips and the frozen formats.
+- `tests/Contract`: the aggregate against EventSauce, serialization round trips, the frozen formats, and every way
+  `AggregateScenario` should fail a test.
 - `tests/Examples`: runs `examples/` and pins `docs/reference/`.
 - `tests/Tooling`: the gate wrapper scripts and the vocabulary check.
 - `features/`: Behat specs in plain language, with contexts in `features/bootstrap/` (global namespace).
+
+Only a test class with `#[CoversClass]` counts towards coverage, and only for the classes it names. Infection runs
+just those tests against a mutant, so a `#[CoversNothing]` test never kills one.
 
 `TransactionTypeRegistry::global()` is process-wide. Tests that reach it register the fixtures through
 `Tests\Contract\Fixtures\Books::register()`, which is idempotent; tests of registration rules build their own
