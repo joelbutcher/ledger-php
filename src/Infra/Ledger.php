@@ -18,6 +18,7 @@ use JoelButcher\Ledger\Core\Events\AccountingPeriodClosed;
 use JoelButcher\Ledger\Core\Events\AccountOpened;
 use JoelButcher\Ledger\Core\Events\JournalEntryPosted;
 use JoelButcher\Ledger\Core\Events\TransactionRecorded;
+use JoelButcher\Ledger\Core\LedgerEventNames;
 use JoelButcher\Ledger\Core\LedgerPolicy;
 use JoelButcher\Ledger\Core\LedgerPostingRules;
 use LogicException;
@@ -80,8 +81,8 @@ final class Ledger implements LedgerAggregateRoot
 
         $this->openAccountsFor($entry);
 
-        $this->recordThat(new TransactionRecorded($transaction));
-        $this->recordThat(new JournalEntryPosted($entry));
+        $this->record(new TransactionRecorded($transaction));
+        $this->record(new JournalEntryPosted($entry));
         $this->sourcesRecordedHere[$key] = true;
 
         return Ok($entry->source);
@@ -106,7 +107,7 @@ final class Ledger implements LedgerAggregateRoot
 
         $this->openAccountsFor($entry);
 
-        $this->recordThat(new JournalEntryPosted($entry));
+        $this->record(new JournalEntryPosted($entry));
         $this->sourcesRecordedHere[$key] = true;
 
         return Ok($source);
@@ -116,7 +117,7 @@ final class Ledger implements LedgerAggregateRoot
     {
         LedgerPolicy::assertCanClosePeriod($period, $this->closedThrough);
 
-        $this->recordThat(new AccountingPeriodClosed($period));
+        $this->record(new AccountingPeriodClosed($period));
     }
 
     /**
@@ -128,8 +129,20 @@ final class Ledger implements LedgerAggregateRoot
     private function openAccountsFor(JournalEntry $entry): void
     {
         foreach (LedgerPolicy::accountsToOpen($entry, $this->openedAccounts) as $account) {
-            $this->recordThat(new AccountOpened($account));
+            $this->record(new AccountOpened($account));
         }
+    }
+
+    /**
+     * Every event goes through here, never straight to `recordThat()`. An event that
+     * {@see LedgerEventNames::EVENTS} lacks has no stored name, so it could be recorded
+     * but not saved; the parameter's type makes PHPStan refuse it.
+     *
+     * @param new<value-of<LedgerEventNames::EVENTS>> $event
+     */
+    private function record(object $event): void
+    {
+        $this->recordThat($event);
     }
 
     private function sourceKey(JournalSource $source): string

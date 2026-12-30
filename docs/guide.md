@@ -75,8 +75,8 @@ inside your message repository, so give your serializer the same inflector, as a
 
 With the prefix `acme`, the ledger's events are stored as `acme.ledger.journal_entry_posted` and so on,
 its id type as `acme.ledger_id` and the aggregate as `acme.ledger`. If your store holds other
-aggregates too, merge `LedgerClassNames::map('acme')` into your own class-name map, and build one inflector
-from it for both the serializer and the repository. The
+aggregates too, pass their names as a second argument, `LedgerClassNames::inflector('acme', $yourNames)`,
+which refuses a class or a name used twice. Give that one inflector to both the serializer and the repository. The
 [reference](reference/event-names.md) lists every name.
 
 At boot, register every transaction type the ledger may store, before the first stream is read. See

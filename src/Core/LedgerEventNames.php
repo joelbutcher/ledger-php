@@ -26,6 +26,18 @@ use Psl\Regex;
 final class LedgerEventNames
 {
     /**
+     * Every event a ledger records, by the last part of its stored name. This is the
+     * only list: {@see \JoelButcher\Ledger\Infra\Ledger} can record nothing else, because
+     * the type of what it records is read from here.
+     */
+    public const array EVENTS = [
+        'transaction_recorded' => TransactionRecorded::class,
+        'account_opened' => AccountOpened::class,
+        'journal_entry_posted' => JournalEntryPosted::class,
+        'accounting_period_closed' => AccountingPeriodClosed::class,
+    ];
+
+    /**
      * Anchored with `\z`, not `$`: in PCRE `$` also matches before a final
      * newline, which would let a prefix carry one into every stored name.
      */
@@ -45,11 +57,12 @@ final class LedgerEventNames
             );
         }
 
-        return [
-            TransactionRecorded::class => "{$prefix}.ledger.transaction_recorded",
-            AccountOpened::class => "{$prefix}.ledger.account_opened",
-            JournalEntryPosted::class => "{$prefix}.ledger.journal_entry_posted",
-            AccountingPeriodClosed::class => "{$prefix}.ledger.accounting_period_closed",
-        ];
+        $names = [];
+
+        foreach (self::EVENTS as $event => $class) {
+            $names[$class] = "{$prefix}.ledger.{$event}";
+        }
+
+        return $names;
     }
 }

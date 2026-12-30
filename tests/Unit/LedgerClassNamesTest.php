@@ -139,4 +139,60 @@ final class LedgerClassNamesTest extends TestCase
         );
         self::assertSame([Ledger::class => 'my_books_.ledger'], LedgerAggregateRootNames::under('my_books_'));
     }
+
+    #[Test]
+    public function classesOfYourOwnAreNamedAlongside(): void
+    {
+        $inflector = LedgerClassNames::inflector('acme', [
+            self::class => ['acme.order_shipped', 'acme.order_sent'],
+            TestCase::class => 'acme.order_placed',
+        ]);
+
+        self::assertSame('acme.order_shipped', $inflector->classNameToType(self::class));
+        self::assertSame(self::class, $inflector->typeToClassName('acme.order_sent'));
+        self::assertSame(TestCase::class, $inflector->typeToClassName('acme.order_placed'));
+        self::assertSame(AccountOpened::class, $inflector->typeToClassName('acme.ledger.account_opened'));
+    }
+
+    /**
+     * EventSauce keeps the last class given to a name, so stored ledger events would
+     * be read back as something else.
+     */
+    #[Test]
+    public function aStoredNameCannotBeGivenToTwoClasses(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'The stored name "acme.ledger.account_opened" is given to both '
+            . AccountOpened::class
+            . ' and '
+            . self::class
+            . '.',
+        );
+
+        LedgerClassNames::inflector('acme', [self::class => ['acme.fine', 'acme.ledger.account_opened']]);
+    }
+
+    #[Test]
+    public function twoClassesOfYourOwnCannotShareAName(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            '"acme.order_placed" is given to both ' . self::class . ' and ' . TestCase::class,
+        );
+
+        LedgerClassNames::inflector('acme', [
+            self::class => 'acme.order_placed',
+            TestCase::class => 'acme.order_placed',
+        ]);
+    }
+
+    #[Test]
+    public function aLedgerClassCannotBeRenamed(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(AccountOpened::class . ' already has a stored name, given by the ledger.');
+
+        LedgerClassNames::inflector('acme', [AccountOpened::class => 'acme.account_opened']);
+    }
 }
