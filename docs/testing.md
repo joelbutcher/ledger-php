@@ -7,6 +7,7 @@ aggregates you write yourself.
 - [The registry in tests](#the-registry-in-tests)
 - [Aggregate scenarios](#aggregate-scenarios)
 - [Codecs](#codecs)
+- [Your event store](#your-event-store)
 
 ## Posting rules
 
@@ -82,3 +83,38 @@ the round trip in a test too: serialize a `TransactionRecorded` through EventSau
 `ConstructingMessageSerializer` with `LedgerClassNames::inflector()`, unserialize it, and compare the
 fact. Once a version is released, keep a stored payload from it as a fixture, and require every later
 version to read it.
+
+## Your event store
+
+The [guide](guide.md#storing-a-ledger) lists what the ledger needs from an event store.
+`Testing\Storage\MessageRepositoryTestCase` checks it. Extend it, and build the repository as your application
+does, on the kind of database it uses in production:
+
+```php
+use EventSauce\EventSourcing\ClassNameInflector;
+use EventSauce\EventSourcing\MessageRepository;
+use JoelButcher\Ledger\Infra\LedgerClassNames;
+use JoelButcher\Ledger\Testing\Storage\MessageRepositoryTestCase;
+
+final class LedgerStoreTest extends MessageRepositoryTestCase
+{
+    protected function emptyRepository(): MessageRepository
+    {
+        $this->connection->executeStatement('DELETE FROM ledger_events');
+
+        return new LedgerMessageRepository($this->connection);      // yours
+    }
+
+    protected function inflector(): ClassNameInflector
+    {
+        return LedgerClassNames::inflector('acme');
+    }
+}
+```
+
+It fails if the store accepts a version twice, keeps part of a refused save, reads events back out of order or
+changed, or mixes two streams. A refusal must be EventSauce's `UnableToPersistMessages`, which the guide's
+[retry loop](guide.md#when-two-processes-post-at-once) relies on.
+
+It can't tell whether two processes would wait for each other, or whether your projections are
+[complete](guide.md#keeping-projections-complete).
