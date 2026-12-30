@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace JoelButcher\Ledger\Core;
 
 use Brick\DateTime\Instant;
-use Brick\Money\Money;
+use Brick\Math\BigDecimal;
+use Brick\Money\Context\DefaultContext;
 use JoelButcher\Ledger\Contracts\AccountingPeriod;
 use JoelButcher\Ledger\Contracts\ClosedAccountingPeriod;
 use JoelButcher\Ledger\Contracts\JournalEntry;
@@ -40,15 +41,15 @@ final class LedgerPostingRules
             throw new LogicException('The journal entry timestamp does not match the transaction.');
         }
 
-        $currency = $transaction->money()->getCurrency();
-        $moved = Money::zero($currency);
+        $currency = $transaction->money()->getCurrency()->getCurrencyCode();
+        $moved = BigDecimal::zero();
 
         foreach ($entry->lines as $line) {
-            if ($line->amount->getCurrency()->getCurrencyCode() !== $currency->getCurrencyCode()) {
+            if ($line->amount->getCurrency()->getCurrencyCode() !== $currency) {
                 throw new LogicException('The journal entry posts a currency other than the transaction currency.');
             }
 
-            $moved = $moved->plus($line->amount);
+            $moved = $moved->plus($line->amount->getAmount());
         }
 
         // JournalEntry::of() refuses an entry that does not balance per currency, and the loop
@@ -56,7 +57,12 @@ final class LedgerPostingRules
         // each carry exactly half of what the entry moves. That half is what the fact posts.
         // Summing one side instead would read as a choice — debits, say — when no entry that
         // reaches here could tell the two apart.
-        if (!$moved->isEqualTo($transaction->amountPerSide()->multipliedBy(2))) {
+        $perSide = $transaction->amountPerSide();
+
+        if (
+            $perSide->getCurrency()->getCurrencyCode() !== $currency
+            || !$moved->isEqualTo($perSide->getAmount()->multipliedBy(2))
+        ) {
             throw new LogicException('The journal entry total does not match the transaction amount.');
         }
     }
@@ -81,10 +87,21 @@ final class LedgerPostingRules
      * Every amount must read back from storage as it was written, or the entry
      * would be recorded and the ledger could never be loaded again; see
      * {@see PayloadValues::readsBack()}.
+     *
+     * Only the amount and currency are stored, so it must also be in Brick's default
+     * context. One rounded for cash would be recorded in that context and replayed in
+     * the default one, and Brick refuses to add the two together.
      */
     public static function assertAmountsReadBack(JournalEntry $entry): void
     {
         foreach ($entry->lines as $line) {
+            if (!$line->amount->getContext() instanceof DefaultContext) {
+                throw new LogicException(
+                    "The journal entry posts {$line->amount} in a money context of its own, which is not stored. "
+                    . "Convert the amount to Brick's default context first.",
+                );
+            }
+
             if (!PayloadValues::readsBack($line->amount)) {
                 throw new LogicException(
                     "The journal entry posts {$line->amount}, which would not read back from storage as the same "
