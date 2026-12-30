@@ -11,7 +11,25 @@ upgrade note. From `v1.0.0` the package follows
 Each release's notes are written once, in its GitHub release, and added here automatically when the
 release is published.
 
-## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.3.1...HEAD)
+## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.3.2...HEAD)
+
+## [v0.3.2](https://github.com/joelbutcher/ledger-php/compare/v0.3.1...v0.3.2) - 2026-12-30
+
+The ledger now installs in applications that already use a newer `brick/date-time` or `brick/money`. ([#5](https://github.com/joelbutcher/ledger-php/issues/5))
+
+### Changed
+
+- `brick/date-time` 0.9 and 0.10 are allowed, as well as 0.8.
+- `brick/money` 0.12, 0.13 and 0.14 are allowed, as well as 0.10.3, 0.11.2 and 0.15.1. `brick/math` 0.15 to 0.18 are allowed to match.
+- Dates in the ledger's messages always show seconds, whichever version is installed: `2026-02-01T00:00:00Z`, not `2026-02-01T00:00Z`.
+
+### Upgrade note
+
+If you match on the text of `ClosedAccountingPeriod::message()`, or of the exception for closing a period twice, whole minutes now show seconds. The `occurredAt` and `closedThrough` properties are the better thing to read.
+
+No stored format changes.
+
+**Full Changelog**: https://github.com/joelbutcher/ledger-php/compare/v0.3.1...v0.3.2
 
 ## [v0.3.1](https://github.com/joelbutcher/ledger-php/compare/v0.3.0...v0.3.1) - 2026-12-30
 
