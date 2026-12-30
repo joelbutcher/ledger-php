@@ -11,7 +11,33 @@ upgrade note. From `v1.0.0` the package follows
 Each release's notes are written once, in its GitHub release, and added here automatically when the
 release is published.
 
-## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.3.3...HEAD)
+## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.3.4...HEAD)
+
+## [v0.3.4](https://github.com/joelbutcher/ledger-php/compare/v0.3.3...v0.3.4) - 2026-12-30
+
+A posting already in the books is now always reported as a repeat. A message redelivered after its transaction type was retired used to fail with another exception, so a queue would retry it forever. ([#13](https://github.com/joelbutcher/ledger-php/issues/13))
+
+### Fixed
+
+- `recordTransaction()` and `recordEntry()` check the source before any rule about what may be recorded today.
+- An account of the wrong type throws even when the entry's period is closed. The closed period used to hide the mistake.
+- A transaction whose codec leaves out part of what its entry posts, such as a fee, is refused. It used to read back with a smaller amount than its entry.
+
+### Upgrade note
+
+The outcome changes in these cases:
+
+- A transaction already in the books whose type has been retired throws `SourceAlreadyPosted`, not `UnsupportedTransactionType`.
+- An entry in a closed period that uses an open account with another type throws a `LogicException`, instead of returning `Err(ClosedAccountingPeriod)`.
+- A transaction whose codec doesn't store part of `amountPerSide()` throws a `LogicException`.
+
+No stored format changes.
+
+### What's Changed
+
+* Report a posting in the books as a repeat, whatever has changed since by @joelbutcher in https://github.com/joelbutcher/ledger-php/pull/29
+
+**Full Changelog**: https://github.com/joelbutcher/ledger-php/compare/v0.3.3...v0.3.4
 
 ## [v0.3.3](https://github.com/joelbutcher/ledger-php/compare/v0.3.2...v0.3.3) - 2026-12-30
 
