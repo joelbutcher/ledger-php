@@ -92,7 +92,7 @@ therefore also applies to facts already stored, and can make existing books unre
 in the policy that runs before recording, not in a constructor that replay uses.
 
 Registration checklist (tests fail until each step is done):
-- New event → `LedgerEventNames::under()`, a serialization round trip in `LedgerEventSerializationTest`, a pin in
+- New event → `LedgerEventNames::EVENTS` (PHPStan rejects recording an event it lacks), a serialization round trip in `LedgerEventSerializationTest`, a pin in
   `FrozenFormatsTest`, and a row in `docs/reference/event-names.md`.
 - Encode every Brick value in a payload through `PayloadValues`.
 
@@ -113,7 +113,7 @@ it.
 
 ## Before you finish
 
-- [ ] Each new event is in `LedgerEventNames::under()`, its serialization test and `FrozenFormatsTest`, and
+- [ ] Each new event is in `LedgerEventNames::EVENTS`, its serialization test and `FrozenFormatsTest`, and
       `docs/reference/` matches.
 - [ ] No stored name or payload key was renamed or removed, and every new payload key has a default.
 - [ ] Every new guard has a test asserting its refusal message.

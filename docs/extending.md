@@ -189,8 +189,21 @@ The ledger owns the format of its stored names; you own the prefix. With `acme`:
 
 A prefix is lowercase letters and underscores, starting with a letter. Anything else throws
 `InvalidArgumentException`. Pick it once: it is part of every stored name, so changing it orphans every
-stream already written. If your store holds aggregates of your own, merge the three maps into your
-own class-name map.
+stream already written.
+
+If your store holds aggregates of your own, pass their names along, and use the one inflector everywhere:
+
+```php
+$inflector = LedgerClassNames::inflector('acme', [
+    OrderPlaced::class => 'acme.order_placed',
+    OrderShipped::class => ['acme.order_shipped', 'acme.order_sent'],   // written as the first, read as either
+]);
+```
+
+It throws when a class or a name appears twice. If you build the inflector another way, call
+`LedgerClassNames::assertNamedBy($inflector)` in a test: it fails when a new version of the ledger adds a class
+that your map lacks. The ledger's names always belong to the ledger's own classes; they can't be mapped to
+classes of yours.
 
 ## Every extension point
 

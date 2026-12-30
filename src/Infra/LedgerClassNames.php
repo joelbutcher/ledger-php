@@ -9,6 +9,8 @@ use EventSauce\EventSourcing\ExplicitlyMappedClassNameInflector;
 use InvalidArgumentException;
 use JoelButcher\Ledger\Core\LedgerEventNames;
 use JoelButcher\Ledger\Core\LedgerIdentifierNames;
+use Psl\Dict;
+use Psl\Iter;
 use Psl\Str;
 
 /**
@@ -36,8 +38,8 @@ use Psl\Str;
  * $ledgers = new EventSourcedLedgerRepository($messageRepository, $inflector);
  * ```
  *
- * If you store other classes in the same event store, merge {@see map()} with
- * your own map, refusing any class or name that appears twice.
+ * If you store other classes in the same event store, pass their names as the
+ * second argument of {@see inflector()}.
  */
 final class LedgerClassNames
 {
@@ -61,12 +63,35 @@ final class LedgerClassNames
     }
 
     /**
+     * @param array<class-string, non-empty-string|non-empty-list<non-empty-string>> $alongside the names of
+     *     other classes in the same event store. A class with a list of names is written under the first and
+     *     read under all of them
+     *
      * @throws InvalidArgumentException when the prefix is not lowercase letters and underscores,
-     *     starting with a letter (programmer error)
+     *     starting with a letter, or when a class or a name appears twice (programmer error)
      */
-    public static function inflector(string $prefix): ClassNameInflector
+    public static function inflector(string $prefix, array $alongside = []): ClassNameInflector
     {
-        return new ExplicitlyMappedClassNameInflector(self::map($prefix));
+        $map = self::map($prefix);
+        $classes = Dict\flip($map);
+
+        foreach ($alongside as $class => $names) {
+            if (Iter\contains_key($map, $class)) {
+                throw new InvalidArgumentException("{$class} already has a stored name, given by the ledger.");
+            }
+
+            foreach (\is_string($names) ? [$names] : $names as $name) {
+                if (Iter\contains_key($classes, $name)) {
+                    throw new InvalidArgumentException(
+                        "The stored name \"{$name}\" is given to both {$classes[$name]} and {$class}.",
+                    );
+                }
+
+                $classes[$name] = $class;
+            }
+        }
+
+        return new ExplicitlyMappedClassNameInflector([...$map, ...$alongside]);
     }
 
     /**
@@ -113,7 +138,7 @@ final class LedgerClassNames
     ): InvalidArgumentException {
         return new InvalidArgumentException(
             "The inflector names {$class} \"{$name}\", which is not its ledger name. Use "
-            . 'LedgerClassNames::inflector(), or include LedgerClassNames::map() in your own map.',
+            . 'LedgerClassNames::inflector(), and pass it the names of your own classes.',
             previous: $previous,
         );
     }
