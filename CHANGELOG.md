@@ -29,6 +29,10 @@ If you match on the text of `ClosedAccountingPeriod::message()`, or of the excep
 
 No stored format changes.
 
+### What's Changed
+
+* Install beside current brick/date-time and brick/money by @joelbutcher in https://github.com/joelbutcher/ledger-php/pull/11
+
 **Full Changelog**: https://github.com/joelbutcher/ledger-php/compare/v0.3.1...v0.3.2
 
 ## [v0.3.1](https://github.com/joelbutcher/ledger-php/compare/v0.3.0...v0.3.1) - 2026-12-30
@@ -43,6 +47,10 @@ An event can no longer be released without a stored name. One could be added whi
 ### Upgrade note
 
 None. Every stored name is unchanged. If you merge `LedgerClassNames::map()` into a map of your own, consider passing your names to `inflector()` instead: in a merged map, a name used twice silently goes to the last class.
+
+### What's Changed
+
+* Refuse an event that has no stored name by @joelbutcher in https://github.com/joelbutcher/ledger-php/pull/10
 
 **Full Changelog**: https://github.com/joelbutcher/ledger-php/compare/v0.3.0...v0.3.1
 
@@ -68,6 +76,10 @@ If you implement `LedgerRepository` yourself, declare `retrieve(): LedgerAggrega
 
 No stored format changes.
 
+### What's Changed
+
+* Refuse to store a ledger under PHP class names by @joelbutcher in https://github.com/joelbutcher/ledger-php/pull/9
+
 **Full Changelog**: https://github.com/joelbutcher/ledger-php/compare/v0.2.0...v0.3.0
 
 ## [v0.2.0](https://github.com/joelbutcher/ledger-php/compare/v0.1.2...v0.2.0) - 2026-12-30
@@ -91,6 +103,11 @@ No stored format changes.
 
 No stored format changes.
 
+### What's Changed
+
+* Test that ignoring a refused posting warns by @joelbutcher in https://github.com/joelbutcher/ledger-php/pull/7
+* Tell a stored posting apart from one that only looks stored by @joelbutcher in https://github.com/joelbutcher/ledger-php/pull/8
+
 **Full Changelog**: https://github.com/joelbutcher/ledger-php/compare/v0.1.2...v0.2.0
 
 ## [v0.1.2](https://github.com/joelbutcher/ledger-php/compare/v0.1.1...v0.1.2) - 2026-12-30
@@ -106,6 +123,10 @@ If your code ignores the result of either method, PHP 8.5 and later now raise a 
 
 No PHP signature or stored format changes.
 
+### What's Changed
+
+* Report a posting whose result is ignored by @joelbutcher in https://github.com/joelbutcher/ledger-php/pull/6
+
 **Full Changelog**: https://github.com/joelbutcher/ledger-php/compare/v0.1.1...v0.1.2
 
 ## [v0.1.1](https://github.com/joelbutcher/ledger-php/compare/v0.1.0...v0.1.1) - 2026-12-26
@@ -116,6 +137,8 @@ No PHP signature or stored format changes.
   `brick/money` `^0.15.1` and `brick/math` `^1.0` as well as the versions it already supported.
 
 No PHP API or stored format changes.
+
+**Full Changelog**: https://github.com/joelbutcher/ledger-php/compare/v0.1.0...v0.1.1
 
 ## v0.1.0 - 2026-12-25
 
@@ -144,3 +167,5 @@ other packages can build on it.
   `LedgerClassNames::map()` / `inflector()`.
 - `Shared\Identifier`, `Shared\AggregateRootIdentifier`, `Shared\PayloadValues` and the
   `Testing\Scenario\AggregateScenario` test DSL.
+
+**Full Changelog**: https://github.com/joelbutcher/ledger-php/commits/v0.1.0
