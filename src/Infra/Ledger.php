@@ -7,6 +7,7 @@ namespace JoelButcher\Ledger\Infra;
 use Brick\DateTime\Instant;
 use EventSauce\EventSourcing\AggregateRootBehaviour;
 use JoelButcher\Ledger\Contracts\AccountingPeriod;
+use JoelButcher\Ledger\Contracts\AccountReference;
 use JoelButcher\Ledger\Contracts\AccountType;
 use JoelButcher\Ledger\Contracts\JournalEntry;
 use JoelButcher\Ledger\Contracts\JournalSource;
@@ -73,13 +74,14 @@ final class Ledger implements LedgerAggregateRoot
             $this->sourcesRecordedHere[$key] ?? false,
         );
 
+        $accounts = LedgerPolicy::accountsToOpen($entry, $this->openedAccounts);
         $refusal = LedgerPostingRules::periodRefusal($entry->occurredAt, $this->closedThrough);
 
         if ($refusal !== null) {
             return Err($refusal);
         }
 
-        $this->openAccountsFor($entry);
+        $this->openAccounts($accounts);
 
         $this->record(new TransactionRecorded($fact));
         $this->record(new JournalEntryPosted($entry));
@@ -99,13 +101,14 @@ final class Ledger implements LedgerAggregateRoot
             $this->sourcesRecordedHere[$key] ?? false,
         );
 
+        $accounts = LedgerPolicy::accountsToOpen($entry, $this->openedAccounts);
         $refusal = LedgerPostingRules::periodRefusal($entry->occurredAt, $this->closedThrough);
 
         if ($refusal !== null) {
             return Err($refusal);
         }
 
-        $this->openAccountsFor($entry);
+        $this->openAccounts($accounts);
 
         $this->record(new JournalEntryPosted($entry));
         $this->sourcesRecordedHere[$key] = true;
@@ -121,14 +124,15 @@ final class Ledger implements LedgerAggregateRoot
     }
 
     /**
-     * The policy validates every line before this records anything, so an entry that
-     * would reclassify an account refuses with an empty buffer. Deciding line by line
-     * while recording would leave a fresh account from an earlier line already
-     * recorded, and the version advanced, by the time a later line refused.
+     * {@see LedgerPolicy::accountsToOpen()} has validated every line before this
+     * records anything, so an entry that would reclassify an account refuses with an
+     * empty buffer.
+     *
+     * @param list<AccountReference> $accounts
      */
-    private function openAccountsFor(JournalEntry $entry): void
+    private function openAccounts(array $accounts): void
     {
-        foreach (LedgerPolicy::accountsToOpen($entry, $this->openedAccounts) as $account) {
+        foreach ($accounts as $account) {
             $this->record(new AccountOpened($account));
         }
     }

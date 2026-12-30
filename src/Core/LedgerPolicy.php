@@ -30,7 +30,12 @@ use LogicException;
  * are the cases that only look like a repeat. The aggregate keeps what each source
  * posted, and passes it in.
  *
- * Recording a transaction first asks
+ * Whether the source is free is asked as soon as the entry is known to belong to
+ * it, before any rule about what may be recorded today. Those rules change: a type
+ * is retired, or a check is added. A posting already in the books must still be
+ * reported as a repeat, or its redelivered message would fail forever.
+ *
+ * Recording a transaction also asks
  * {@see TransactionTypeRegistry::assertRecordable()} whether its type would
  * replay as itself and whether its codec can store it. The registry asks the
  * same question when the fact is serialized, but that is after `recordThat()`:
@@ -40,7 +45,7 @@ use LogicException;
  * buffer empty.
  *
  * The closed-period check is deliberately not among these, and the aggregate runs
- * it after them. It answers with a value
+ * it after all of them, {@see accountsToOpen()} included. It answers with a value
  * ({@see LedgerPostingRules::periodRefusal()}), and a value must never mask a
  * programmer error. Otherwise a redelivered message for an entry already recorded,
  * in a period since closed, would come back as `Err(ClosedAccountingPeriod)`, and a
@@ -63,11 +68,13 @@ final class LedgerPolicy
         ?string $postedFingerprint,
         bool $recordedHere,
     ): Transaction {
+        LedgerPostingRules::assertPostsTransaction($transaction, $entry);
+        self::assertSourceIsFree($entry, $postedFingerprint, $recordedHere);
+
         $fact = TransactionTypeRegistry::global()->assertRecordable($transaction);
         LedgerPostingRules::assertPostsTransaction($fact, $entry);
-        LedgerPostingRules::assertAmountsReadBack($entry);
-        self::assertSourceIsFree($entry, $postedFingerprint, $recordedHere);
         LedgerPostingRules::assertMovesMoney($fact);
+        LedgerPostingRules::assertAmountsReadBack($entry);
 
         return $fact;
     }
@@ -83,8 +90,8 @@ final class LedgerPolicy
         bool $recordedHere,
     ): void {
         LedgerPostingRules::assertBacksEventSource($source, $entry);
-        LedgerPostingRules::assertAmountsReadBack($entry);
         self::assertSourceIsFree($entry, $postedFingerprint, $recordedHere);
+        LedgerPostingRules::assertAmountsReadBack($entry);
     }
 
     public static function assertCanClosePeriod(AccountingPeriod $period, ?Instant $closedThrough): void
