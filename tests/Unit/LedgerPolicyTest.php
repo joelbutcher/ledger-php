@@ -13,12 +13,15 @@ use JoelButcher\Ledger\Contracts\AccountType;
 use JoelButcher\Ledger\Contracts\JournalEntry;
 use JoelButcher\Ledger\Contracts\JournalLine;
 use JoelButcher\Ledger\Contracts\JournalSource;
+use JoelButcher\Ledger\Contracts\LedgerNotReloaded;
 use JoelButcher\Ledger\Contracts\PostedTransaction;
 use JoelButcher\Ledger\Contracts\Provenance;
 use JoelButcher\Ledger\Contracts\SourceAlreadyPosted;
+use JoelButcher\Ledger\Contracts\SourcePostedDifferently;
 use JoelButcher\Ledger\Contracts\TransactionId;
 use JoelButcher\Ledger\Contracts\TransactionType;
 use JoelButcher\Ledger\Contracts\UnsupportedTransactionType;
+use JoelButcher\Ledger\Core\EntryFingerprint;
 use JoelButcher\Ledger\Core\LedgerPolicy;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Books;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\MemoTransfer;
@@ -32,7 +35,9 @@ use Psl\Collection\Vector;
 use Psl\Str;
 
 #[CoversClass(LedgerPolicy::class)]
+#[CoversClass(LedgerNotReloaded::class)]
 #[CoversClass(SourceAlreadyPosted::class)]
+#[CoversClass(SourcePostedDifferently::class)]
 final class LedgerPolicyTest extends TestCase
 {
     protected function setUp(): void
@@ -70,7 +75,7 @@ final class LedgerPolicyTest extends TestCase
     #[Test]
     public function aTransactionThatMatchesAndIsUnrecordedCanBeRecorded(): void
     {
-        LedgerPolicy::assertCanRecordTransaction($this->transaction(), $this->matchingEntry(), false);
+        LedgerPolicy::assertCanRecordTransaction($this->transaction(), $this->matchingEntry(), null, false);
         $this->expectNotToPerformAssertions();
     }
 
@@ -80,7 +85,9 @@ final class LedgerPolicyTest extends TestCase
         $this->expectException(SourceAlreadyPosted::class);
         $this->expectExceptionMessage('A journal entry for source transaction:txn-1 has already been recorded.');
 
-        LedgerPolicy::assertCanRecordTransaction($this->transaction(), $this->matchingEntry(), true);
+        $entry = $this->matchingEntry();
+
+        LedgerPolicy::assertCanRecordTransaction($this->transaction(), $entry, EntryFingerprint::of($entry), false);
     }
 
     /**
@@ -97,6 +104,7 @@ final class LedgerPolicyTest extends TestCase
         LedgerPolicy::assertCanRecordTransaction(
             $this->transaction(new NamedType('never_registered')),
             $this->matchingEntry(),
+            null,
             false,
         );
     }
@@ -114,6 +122,7 @@ final class LedgerPolicyTest extends TestCase
         LedgerPolicy::assertCanRecordTransaction(
             $this->transaction(new NamedType('test_transfer')),
             $this->matchingEntry(),
+            null,
             false,
         );
     }
@@ -128,7 +137,12 @@ final class LedgerPolicyTest extends TestCase
         $this->expectException(UnsupportedTransactionType::class);
         $this->expectExceptionMessage('it does not support ' . PostedTransaction::class);
 
-        LedgerPolicy::assertCanRecordTransaction($this->transaction(new MemoTransfer()), $this->matchingEntry(), false);
+        LedgerPolicy::assertCanRecordTransaction(
+            $this->transaction(new MemoTransfer()),
+            $this->matchingEntry(),
+            null,
+            false,
+        );
     }
 
     #[Test]
@@ -136,7 +150,7 @@ final class LedgerPolicyTest extends TestCase
     {
         $source = JournalSource::fromEvent('acme.sale.agreed:sale-1');
 
-        LedgerPolicy::assertCanRecordEntry($source, $this->entry($source), false);
+        LedgerPolicy::assertCanRecordEntry($source, $this->entry($source), null, false);
         $this->expectNotToPerformAssertions();
     }
 
@@ -150,7 +164,75 @@ final class LedgerPolicyTest extends TestCase
             'A journal entry for source event:acme.sale.agreed:sale-1 has already been recorded.',
         );
 
-        LedgerPolicy::assertCanRecordEntry($source, $this->entry($source), true);
+        $entry = $this->entry($source);
+
+        LedgerPolicy::assertCanRecordEntry($source, $entry, EntryFingerprint::of($entry), false);
+    }
+
+    #[Test]
+    public function aSourceThatPostedDifferentMoneyIsNotReportedAsARepeat(): void
+    {
+        $source = JournalSource::fromEvent('acme.sale.agreed:sale-1');
+
+        try {
+            LedgerPolicy::assertCanRecordEntry($source, $this->entry($source), 'another fingerprint', false);
+            self::fail('A source already posted must be refused.');
+        } catch (SourcePostedDifferently $refusal) {
+            self::assertSame($source, $refusal->source);
+            self::assertSame(
+                'Source event:acme.sale.agreed:sale-1 already posted different money, and a source can be posted '
+                . 'only once.',
+                $refusal->getMessage(),
+            );
+        }
+    }
+
+    #[Test]
+    public function aTransactionWhoseSourcePostedDifferentMoneyIsNotReportedAsARepeat(): void
+    {
+        $this->expectException(SourcePostedDifferently::class);
+
+        LedgerPolicy::assertCanRecordTransaction(
+            $this->transaction(),
+            $this->matchingEntry(),
+            'another fingerprint',
+            false,
+        );
+    }
+
+    /**
+     * Whatever the source posted: it may not have been saved, so neither of the
+     * other refusals can be trusted until the ledger is loaded again.
+     */
+    #[Test]
+    public function aSourceThisLedgerObjectRecordedAsksForAReload(): void
+    {
+        $source = JournalSource::fromEvent('acme.sale.agreed:sale-1');
+        $entry = $this->entry($source);
+
+        foreach ([EntryFingerprint::of($entry), 'another fingerprint'] as $posted) {
+            try {
+                LedgerPolicy::assertCanRecordEntry($source, $entry, $posted, true);
+                self::fail('A source already recorded must be refused.');
+            } catch (LedgerNotReloaded $refusal) {
+                self::assertSame($source, $refusal->source);
+                self::assertSame(
+                    'Source event:acme.sale.agreed:sale-1 was recorded on this ledger object, which cannot tell '
+                    . 'whether it was saved. Load the ledger again before posting it.',
+                    $refusal->getMessage(),
+                );
+            }
+        }
+    }
+
+    #[Test]
+    public function aTransactionThisLedgerObjectRecordedAsksForAReload(): void
+    {
+        $entry = $this->matchingEntry();
+
+        $this->expectException(LedgerNotReloaded::class);
+
+        LedgerPolicy::assertCanRecordTransaction($this->transaction(), $entry, EntryFingerprint::of($entry), true);
     }
 
     #[Test]
@@ -163,6 +245,7 @@ final class LedgerPolicyTest extends TestCase
         LedgerPolicy::assertCanRecordTransaction(
             $this->transaction(),
             $this->entry(JournalSource::fromTransaction(TransactionId::fromString('txn-2'))),
+            null,
             false,
         );
     }
@@ -175,7 +258,7 @@ final class LedgerPolicyTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('Transaction-backed entries must be recorded through recordTransaction().');
 
-        LedgerPolicy::assertCanRecordEntry($source, $this->entry($source), false);
+        LedgerPolicy::assertCanRecordEntry($source, $this->entry($source), null, false);
     }
 
     /**
@@ -191,6 +274,7 @@ final class LedgerPolicyTest extends TestCase
         LedgerPolicy::assertCanRecordTransaction(
             $this->transaction(),
             $this->fourDecimalEntry(JournalSource::fromTransaction(TransactionId::fromString('txn-1'))),
+            null,
             false,
         );
     }
@@ -203,7 +287,7 @@ final class LedgerPolicyTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('The journal entry posts GBP 42.0000, which would not read back');
 
-        LedgerPolicy::assertCanRecordEntry($source, $this->fourDecimalEntry($source), false);
+        LedgerPolicy::assertCanRecordEntry($source, $this->fourDecimalEntry($source), null, false);
     }
 
     #[Test]

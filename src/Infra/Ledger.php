@@ -13,6 +13,7 @@ use JoelButcher\Ledger\Contracts\JournalSource;
 use JoelButcher\Ledger\Contracts\LedgerAggregateRoot;
 use JoelButcher\Ledger\Contracts\LedgerId;
 use JoelButcher\Ledger\Contracts\Transaction;
+use JoelButcher\Ledger\Core\EntryFingerprint;
 use JoelButcher\Ledger\Core\Events\AccountingPeriodClosed;
 use JoelButcher\Ledger\Core\Events\AccountOpened;
 use JoelButcher\Ledger\Core\Events\JournalEntryPosted;
@@ -20,7 +21,6 @@ use JoelButcher\Ledger\Core\Events\TransactionRecorded;
 use JoelButcher\Ledger\Core\LedgerPolicy;
 use JoelButcher\Ledger\Core\LedgerPostingRules;
 use LogicException;
-use Psl\Iter;
 use Superscript\Monads\Result\Result;
 
 use function Superscript\Monads\Result\Err;
@@ -39,8 +39,16 @@ final class Ledger implements LedgerAggregateRoot
     /** @use AggregateRootBehaviour<LedgerId> */
     use AggregateRootBehaviour;
 
-    /** @var array<string, true> source key => recorded */
-    private array $recordedSources = [];
+    /** @var array<string, string> source key => {@see EntryFingerprint} of what it posted */
+    private array $postedSources = [];
+
+    /**
+     * The sources this object recorded itself. It cannot know whether they were
+     * saved, so they are kept apart from the ones it was loaded with.
+     *
+     * @var array<string, true> source key => recorded here
+     */
+    private array $sourcesRecordedHere = [];
 
     /** @var array<string, AccountType> account code => classification */
     private array $openedAccounts = [];
@@ -56,7 +64,13 @@ final class Ledger implements LedgerAggregateRoot
     #[\NoDiscard('an Err means nothing was recorded')]
     public function recordTransaction(Transaction $transaction, JournalEntry $entry): Result
     {
-        LedgerPolicy::assertCanRecordTransaction($transaction, $entry, $this->alreadyRecorded($entry->source));
+        $key = $this->sourceKey($entry->source);
+        LedgerPolicy::assertCanRecordTransaction(
+            $transaction,
+            $entry,
+            $this->postedSources[$key] ?? null,
+            $this->sourcesRecordedHere[$key] ?? false,
+        );
 
         $refusal = LedgerPostingRules::periodRefusal($entry->occurredAt, $this->closedThrough);
 
@@ -68,6 +82,7 @@ final class Ledger implements LedgerAggregateRoot
 
         $this->recordThat(new TransactionRecorded($transaction));
         $this->recordThat(new JournalEntryPosted($entry));
+        $this->sourcesRecordedHere[$key] = true;
 
         return Ok($entry->source);
     }
@@ -75,7 +90,13 @@ final class Ledger implements LedgerAggregateRoot
     #[\NoDiscard('an Err means nothing was recorded')]
     public function recordEntry(JournalSource $source, JournalEntry $entry): Result
     {
-        LedgerPolicy::assertCanRecordEntry($source, $entry, $this->alreadyRecorded($source));
+        $key = $this->sourceKey($source);
+        LedgerPolicy::assertCanRecordEntry(
+            $source,
+            $entry,
+            $this->postedSources[$key] ?? null,
+            $this->sourcesRecordedHere[$key] ?? false,
+        );
 
         $refusal = LedgerPostingRules::periodRefusal($entry->occurredAt, $this->closedThrough);
 
@@ -86,6 +107,7 @@ final class Ledger implements LedgerAggregateRoot
         $this->openAccountsFor($entry);
 
         $this->recordThat(new JournalEntryPosted($entry));
+        $this->sourcesRecordedHere[$key] = true;
 
         return Ok($source);
     }
@@ -95,11 +117,6 @@ final class Ledger implements LedgerAggregateRoot
         LedgerPolicy::assertCanClosePeriod($period, $this->closedThrough);
 
         $this->recordThat(new AccountingPeriodClosed($period));
-    }
-
-    private function alreadyRecorded(JournalSource $source): bool
-    {
-        return Iter\contains_key($this->recordedSources, $this->sourceKey($source));
     }
 
     /**
@@ -145,6 +162,6 @@ final class Ledger implements LedgerAggregateRoot
 
     protected function applyJournalEntryPosted(JournalEntryPosted $event): void
     {
-        $this->recordedSources[$this->sourceKey($event->entry->source)] = true;
+        $this->postedSources[$this->sourceKey($event->entry->source)] = EntryFingerprint::of($event->entry);
     }
 }

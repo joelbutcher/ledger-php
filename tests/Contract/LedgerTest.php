@@ -627,11 +627,14 @@ final class LedgerTest extends TestCase
     public function theRefusalOfARepeatedSourceCarriesTheSource(): void
     {
         $source = JournalSource::fromEvent('acme.sale.agreed:sale-1');
-        $ledger = Ledger::open(LedgerId::fromString('ledger-1'));
+        $id = LedgerId::fromString('ledger-1');
+        $repository = self::repository();
+        $ledger = $repository->retrieve($id);
         $ledger->recordEntry($source, Books::sale('acme.sale.agreed:sale-1'))->expect('open');
+        $repository->persist($ledger);
 
         try {
-            $ledger->recordEntry($source, Books::sale('acme.sale.agreed:sale-1'))->expect('open');
+            $repository->retrieve($id)->recordEntry($source, Books::sale('acme.sale.agreed:sale-1'))->expect('open');
             self::fail('A source already posted must be refused.');
         } catch (SourceAlreadyPosted $refusal) {
             self::assertTrue($refusal->source->equals($source));

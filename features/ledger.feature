@@ -118,4 +118,4 @@ Feature: Double-entry ledger
       | acme.ledger.account_opened       |
       | acme.ledger.account_opened       |
       | acme.ledger.journal_entry_posted |
-    And loading the ledger again refuses to post sale "sale-4" a second time
+    And loading the ledger again refuses to post sale "sale-4" for "75.00" GBP a second time
