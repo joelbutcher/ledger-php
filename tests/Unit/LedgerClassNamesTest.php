@@ -23,6 +23,8 @@ use PHPUnit\Framework\TestCase;
 
 #[CoversClass(LedgerEventNames::class)]
 #[CoversClass(LedgerIdentifierNames::class)]
+#[CoversClass(LedgerAggregateRootNames::class)]
+#[CoversClass(LedgerClassNames::class)]
 final class LedgerClassNamesTest extends TestCase
 {
     #[Test]

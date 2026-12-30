@@ -96,5 +96,5 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
 
-      - name: Mutation testing (Contracts + Core)
+      - name: Mutation testing (all of src)
         run: composer test:mutation

@@ -24,7 +24,7 @@ use JoelButcher\Ledger\Infra\Ledger;
 use JoelButcher\Ledger\Infra\LedgerClassNames;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Books;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\JsonRoundTripMessageRepository;
-use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -35,7 +35,8 @@ use PHPUnit\Framework\TestCase;
  *
  * @see https://github.com/joelbutcher/ledger-php/issues/3
  */
-#[CoversNothing]
+#[CoversClass(EventSourcedLedgerRepository::class)]
+#[CoversClass(LedgerClassNames::class)]
 final class ForgottenInflectorTest extends TestCase
 {
     /**
@@ -140,7 +141,10 @@ final class ForgottenInflectorTest extends TestCase
         yield 'names made from classes' => [
             new DotSeparatedSnakeCaseInflector(),
             InvalidArgumentException::class,
-            'names ' . Ledger::class . ' "joel_butcher.ledger.infra.ledger"',
+            'The inflector names '
+                . Ledger::class
+                . ' "joel_butcher.ledger.infra.ledger", which is not its ledger name. Use '
+                . 'LedgerClassNames::inflector(), and pass it the names of your own classes.',
         ];
 
         $incomplete = $names;

@@ -47,6 +47,8 @@
         <include>
             <directory suffix=".php">./src/Contracts</directory>
             <directory suffix=".php">./src/Core</directory>
+            <directory suffix=".php">./src/Infra</directory>
+            <directory suffix=".php">./src/Testing</directory>
         </include>
     </source>
     <extensions>

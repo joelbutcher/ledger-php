@@ -3,7 +3,9 @@
     "source": {
         "directories": [
             "src/Contracts",
-            "src/Core"
+            "src/Core",
+            "src/Infra",
+            "src/Testing"
         ],
     },
     "tmpDir": "build/infection-tmp",

@@ -39,8 +39,8 @@ composer before-stopping
 ```
 
 It runs, in order: format check, lint, PHPStan at level max, the unit suite at 100% line coverage,
-Behat `--strict`, the layering perimeter and Infection at 100% MSI and 100% covered MSI. None of these
-is advisory, and CI runs the same gates.
+Behat `--strict`, the layering perimeter and Infection at 100% MSI and 100% covered MSI. Coverage and
+Infection measure all of `src/`. None of these is advisory, and CI runs the same gates.
 
 ## Pull requests
 

@@ -42,13 +42,13 @@ use JoelButcher\Ledger\Tests\Contract\Fixtures\Transfer;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\TransferReversal;
 use LogicException;
 use NoDiscard;
-use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psl\Collection\Vector;
 use ReflectionMethod;
 
-#[CoversNothing]
+#[CoversClass(Ledger::class)]
 final class LedgerTest extends TestCase
 {
     private const int AT = Books::AT;

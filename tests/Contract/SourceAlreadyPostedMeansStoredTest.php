@@ -13,12 +13,12 @@ use JoelButcher\Ledger\Infra\Ledger;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Books;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\VersionCheckingMessageRepository;
 use LogicException;
-use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-#[CoversNothing]
+#[CoversClass(Ledger::class)]
 final class SourceAlreadyPostedMeansStoredTest extends TestCase
 {
     protected function setUp(): void
