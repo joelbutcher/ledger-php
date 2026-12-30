@@ -53,6 +53,7 @@ final class Ledger implements LedgerAggregateRoot
         return new self($id);
     }
 
+    #[\NoDiscard('an Err means nothing was recorded')]
     public function recordTransaction(Transaction $transaction, JournalEntry $entry): Result
     {
         LedgerPolicy::assertCanRecordTransaction($transaction, $entry, $this->alreadyRecorded($entry->source));
@@ -71,6 +72,7 @@ final class Ledger implements LedgerAggregateRoot
         return Ok($entry->source);
     }
 
+    #[\NoDiscard('an Err means nothing was recorded')]
     public function recordEntry(JournalSource $source, JournalEntry $entry): Result
     {
         LedgerPolicy::assertCanRecordEntry($source, $entry, $this->alreadyRecorded($source));

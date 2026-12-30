@@ -195,7 +195,7 @@ final class LedgerEventSerializationTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('has already been recorded');
 
-        $replayed->recordTransaction($transfer, Books::posted($transfer));
+        $replayed->recordTransaction($transfer, Books::posted($transfer))->expect('open');
     }
 
     #[Test]

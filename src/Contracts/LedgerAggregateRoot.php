@@ -39,6 +39,7 @@ interface LedgerAggregateRoot extends AggregateRoot
      *         period, which is expected and which the caller must handle by re-dating
      *         into an open one; see {@see ClosedAccountingPeriod}.
      */
+    #[\NoDiscard('an Err means nothing was recorded')]
     public function recordTransaction(Transaction $transaction, JournalEntry $entry): Result;
 
     /**
@@ -50,6 +51,7 @@ interface LedgerAggregateRoot extends AggregateRoot
      *
      * @return Result<JournalSource, ClosedAccountingPeriod>
      */
+    #[\NoDiscard('an Err means nothing was recorded')]
     public function recordEntry(JournalSource $source, JournalEntry $entry): Result;
 
     /**

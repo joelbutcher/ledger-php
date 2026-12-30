@@ -41,10 +41,12 @@ use JoelButcher\Ledger\Tests\Contract\Fixtures\RetiredTransfer;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Transfer;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\TransferReversal;
 use LogicException;
+use NoDiscard;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psl\Collection\Vector;
+use ReflectionMethod;
 
 #[CoversNothing]
 final class LedgerTest extends TestCase
@@ -157,7 +159,7 @@ final class LedgerTest extends TestCase
         $transaction = Books::transfer('txn-misnamed', type: new MisnamedTransfer());
 
         try {
-            $ledger->recordTransaction($transaction, Books::posted($transaction));
+            $ledger->recordTransaction($transaction, Books::posted($transaction))->expect('open');
             self::fail('A fact its codec would store under the wrong type must be refused.');
         } catch (UnsupportedTransactionType $refusal) {
             self::assertStringContainsString('"type" is not that wire name', $refusal->getMessage());
@@ -629,10 +631,28 @@ final class LedgerTest extends TestCase
         $ledger->recordEntry($source, Books::sale('acme.sale.agreed:sale-1'))->expect('open');
 
         try {
-            $ledger->recordEntry($source, Books::sale('acme.sale.agreed:sale-1'));
+            $ledger->recordEntry($source, Books::sale('acme.sale.agreed:sale-1'))->expect('open');
             self::fail('A source already posted must be refused.');
         } catch (SourceAlreadyPosted $refusal) {
             self::assertTrue($refusal->source->equals($source));
+        }
+    }
+
+    /**
+     * An `Err` that nobody reads is a posting lost without a trace, so PHP (from
+     * 8.5) and PHPStan must report a result that is ignored.
+     */
+    #[Test]
+    public function ignoringTheResultOfAPostingIsReported(): void
+    {
+        foreach ([LedgerAggregateRoot::class, Ledger::class] as $class) {
+            foreach (['recordTransaction', 'recordEntry'] as $method) {
+                self::assertCount(
+                    1,
+                    new ReflectionMethod($class, $method)->getAttributes(NoDiscard::class),
+                    "{$class}::{$method}() must be marked #[\\NoDiscard].",
+                );
+            }
         }
     }
 
@@ -735,7 +755,10 @@ final class LedgerTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('source event:sale:1 has already been recorded');
 
-        $repository->retrieve($id)->recordEntry(JournalSource::fromEvent('sale:1'), Books::sale('sale:1'));
+        $repository
+            ->retrieve($id)
+            ->recordEntry(JournalSource::fromEvent('sale:1'), Books::sale('sale:1'))
+            ->expect('open');
     }
 
     /**

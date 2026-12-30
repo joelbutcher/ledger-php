@@ -88,7 +88,10 @@ final class FeatureContext implements Context
         $entry = Books::sale($reference);
 
         try {
-            $repository->retrieve(self::id())->recordEntry(JournalSource::fromEvent($reference), $entry);
+            $repository
+                ->retrieve(self::id())
+                ->recordEntry(JournalSource::fromEvent($reference), $entry)
+                ->expect('open');
         } catch (LogicException $refusal) {
             if (Str\contains($refusal->getMessage(), 'has already been recorded')) {
                 return;
