@@ -1,3 +1,6 @@
+# The oldest version composer.json allows, so newer syntax is refused.
+php-version = "8.4.0"
+
 [source]
 paths = ["src/", "tests/", "features/", "examples/"]
 includes = ["vendor"]
@@ -212,3 +215,12 @@ permit = [
 [[guard.perimeter.rules]]
 namespace = "JoelButcher\\Ledger\\Tests"
 permit = ["**"]
+
+# An event is stored for good, so nothing may extend one and each says exactly what it stores.
+# tools/run-mago-perimeter.php proves this rule on every run, by planting a class that breaks it.
+[[guard.structural.rules]]
+on = "JoelButcher\\Ledger\\Core\\Events\\**"
+target = "class"
+must-be-final = true
+must-implement = "EventSauce\\EventSourcing\\Serialization\\SerializablePayload"
+reason = "Every event is final and carries an explicit payload."

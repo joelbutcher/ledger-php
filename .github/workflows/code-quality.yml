@@ -122,11 +122,12 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
 
-      - name: Guard the layering perimeter
+      - name: Guard the layering and the event rules
         shell: bash
         run: |
           composer test:guard | tee guard.log
-          grep -q '^guard-wrapper:' guard.log
+          grep -q '^guard-wrapper: perimeter evaluated' guard.log
+          grep -q '^guard-wrapper: structural rules evaluated' guard.log
 
   tests:
     name: Unit + Contract (100% coverage gate)

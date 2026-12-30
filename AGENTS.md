@@ -16,10 +16,10 @@ the extension points.
 ```bash
 composer format / format:check   # mago fmt
 composer lint / lint:fix         # mago lint
-composer test:types              # phpstan level max (src, tests, examples)
+composer test:types              # phpstan level max (src, tests, examples, features, tools)
 composer test:unit               # phpunit with a 100% line-coverage gate (all of src)
 composer test:features           # behat --strict
-composer test:guard              # layering perimeter (mago guard via tools/run-mago-perimeter.php)
+composer test:guard              # layering and event rules (mago guard via tools/run-mago-perimeter.php)
 composer test:mutation           # infection over all of src: zero escaped AND zero uncovered mutants
 composer before-stopping         # the full gate, in CI order. Must pass before a PR.
 ```
@@ -34,14 +34,15 @@ XDEBUG_MODE=coverage vendor/bin/infection --threads=4 --filter=src/Core/LedgerPo
 ```
 
 A filtered Infection run skips `tools/check-mutation-escapes.php`, so read the escaped count yourself. A real pass
-of the full gate prints both of these lines:
+of the full gate prints all of these lines:
 
 ```
 guard-wrapper: perimeter evaluated across 5 namespaces, all ruled.
+guard-wrapper: structural rules evaluated: 1, each refusing a planted violation.
 mutation-gate: N mutants, 0 escaped, 0 uncovered.
 ```
 
-Treat a guard run without the `guard-wrapper:` line as a failure: when mago's config is missing it skips the checks
+Treat a guard run without both `guard-wrapper:` lines as a failure: when mago's config is missing it skips the checks
 and still says "No issues found".
 
 PHPUnit runs in random order with `failOnRisky`/`beStrictAboutOutputDuringTests`, so a test that depends on
@@ -62,6 +63,9 @@ have yet. They are excluded by default and run with `composer test:gaps`.
 
 A layer may never import one declared after it. Framework packages are never a dependency, not even in
 `require-dev`; core CI fails if one is installed.
+
+The perimeter admits all of PHP, so it can't refuse `PDO`. `tests/Tooling/NoStorageInSourceTest.php` does: `src/` may
+name no database or key-value extension. Storage belongs to the consumer's message repository.
 
 ### Aggregates guard, policies decide
 
@@ -91,8 +95,8 @@ Replay rebuilds events through the same constructors that check new input. A str
 therefore also applies to facts already stored, and can make existing books unreadable. After `v0.1.0`, put a new rule
 in the policy that runs before recording, not in a constructor that replay uses.
 
-Registration checklist (tests fail until each step is done):
-- New event → `LedgerEventNames::EVENTS` (PHPStan rejects recording an event it lacks), a serialization round trip in `LedgerEventSerializationTest`, a pin in
+Registration checklist (the gate fails until each step is done):
+- New event → `final` and implementing `SerializablePayload` (`mago guard` refuses it otherwise), `LedgerEventNames::EVENTS` (PHPStan rejects recording an event it lacks), a serialization round trip in `LedgerEventSerializationTest`, a pin in
   `FrozenFormatsTest`, and a row in `docs/reference/event-names.md`.
 - Encode every Brick value in a payload through `PayloadValues`.
 
@@ -123,10 +127,11 @@ it.
 ## Test suites
 
 - `tests/Unit`: pure Core/Contracts logic and the registry.
-- `tests/Contract`: the aggregate against EventSauce, serialization round trips, the frozen formats, and every way
-  `AggregateScenario` should fail a test.
+- `tests/Contract`: the aggregate against EventSauce, serialization round trips, the frozen formats, every way
+  `AggregateScenario` should fail a test, and the ledger's invariants over random postings (`LedgerInvariantsTest`; a
+  failure names the seed to run again).
 - `tests/Examples`: runs `examples/` and pins `docs/reference/`.
-- `tests/Tooling`: the gate wrapper scripts and the vocabulary check.
+- `tests/Tooling`: the gate wrapper scripts, the vocabulary check and the storage check.
 - `features/`: Behat specs in plain language, with contexts in `features/bootstrap/` (global namespace).
 
 Only a test class with `#[CoversClass]` counts towards coverage, and only for the classes it names. Infection runs
