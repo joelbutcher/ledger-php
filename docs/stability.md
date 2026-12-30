@@ -31,6 +31,10 @@ The ledger owns the format of these strings. The prefix is yours (see
 | Transaction-type names | `/^[a-z]+(_[a-z]+)*\z/`; the prefix `x_` belongs to applications |
 | Stored-name prefix | `/^[a-z][a-z_]*\z/` |
 
+A stored amount is read back through the currency table of `brick/money`. The ledger allows only versions that
+know every currency an earlier one could store, withdrawn currencies included, so old books stay readable when
+you upgrade.
+
 Payload keys are listed in stored order. Keys hold the values described above: money and instants
 through `PayloadValues`, accounts as `{"type", "code"}`.
 
