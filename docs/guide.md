@@ -19,7 +19,7 @@ Every rule on this page also has a worked scenario in
 ## Storing a ledger
 
 The ledger is an ordinary EventSauce aggregate root, stored through an EventSauce message repository.
-Your event store must do two things, or the books can be damaged without an error:
+Your event store must do four things, or the books can be damaged without an error:
 
 1. **Refuse a version twice.** Put a **unique** index on the stream id and version. It is what stops two
    processes posting the same source at the same time. Without it, both are stored, and the ledger
@@ -31,9 +31,18 @@ Your event store must do two things, or the books can be damaged without an erro
    CREATE UNIQUE INDEX ledger_events_stream ON ledger_events (aggregate_root_id, version);
    ```
 
-2. **Fail when a payload can't be encoded.** EventSauce's Doctrine repository passes no JSON flags by
+2. **Save all of a posting or none of it.** One posting writes several events: the accounts it opens, the
+   transaction and the entry. A store that writes them one at a time, outside a database transaction, can
+   stop halfway and leave a transaction with no entry.
+
+3. **Read a stream back in version order.** Replay trusts the order it is given. Sort by the version column,
+   not by insertion or time.
+
+4. **Fail when a payload can't be encoded.** EventSauce's Doctrine repository passes no JSON flags by
    default, and then stores an empty payload when encoding fails. Pass `JSON_THROW_ON_ERROR`. The ledger
    refuses text that is not valid UTF-8 itself, but this also covers any other events in your store.
+
+The ledger ships the first three as [tests to run against your own store](testing.md#your-event-store).
 
 With `eventsauce/message-repository-for-doctrine`:
 
@@ -143,6 +152,26 @@ Two other refusals look similar but mean that the posting is **not** in the book
   "now" can be redelivered.
 - `LedgerNotReloaded`: this same `$ledger` object recorded the source, so the ledger can't tell whether it
   was saved. Load the ledger again and repeat the posting.
+
+### Keeping projections complete
+
+EventSauce saves first and tells your dispatcher second. If the dispatcher fails, or the process dies between
+the two, the posting is stored and the projection never hears of it. Redelivering the message doesn't help: the
+ledger answers `SourceAlreadyPosted`, the consumer acknowledges it, and the projection stays wrong for good.
+
+So don't let a projection depend on a dispatcher that runs after the save. Any of these is safe:
+
+- **Write the projection in the same database transaction** as the events, so both are saved or neither is. The
+  dispatcher must be synchronous, and your transaction must be around `persist()`.
+- **Use an outbox**: store each message a second time in the same transaction, and have a worker deliver it from
+  there until it succeeds. EventSauce ships one, a
+  [transactional message repository](https://eventsauce.io/docs/message-outbox/).
+- **Catch up from the store**: have the projection remember the last position it has read, and page through your
+  message repository from there. Take care with a position that is an auto-increment id: two saves can commit in
+  the opposite order to their ids, and a reader that has already passed the higher id never sees the lower one.
+
+An outbox and a catch-up can both deliver a message more than once. Key what you write on the stream id and version, so that
+a repeat changes nothing. Whichever you choose, keep a way to rebuild the projection from the stored events.
 
 ### When two processes post at once
 
