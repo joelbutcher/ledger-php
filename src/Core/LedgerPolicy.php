@@ -51,6 +51,8 @@ use LogicException;
  * in a period since closed, would come back as `Err(ClosedAccountingPeriod)`, and a
  * caller doing the documented thing with it (re-dating into an open period and
  * posting) would double-post a fact the ledger already holds.
+ *
+ * @internal
  */
 final class LedgerPolicy
 {
