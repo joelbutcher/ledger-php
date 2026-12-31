@@ -20,6 +20,8 @@ use Psl\Vec;
  * redelivered, and it is still the same posting.
  *
  * It is worked out on every replay and never stored, so how it is made can change.
+ *
+ * @internal
  */
 final class EntryFingerprint
 {

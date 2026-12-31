@@ -216,7 +216,7 @@ classes of yours.
 | `TransactionTypeRegistry::registerApplication()` | an application's `x_` types |
 | `Contracts\Provenance` | recording what produced a fact, with your own type names or backed enum |
 | `LedgerEventNames::under()`, `LedgerIdentifierNames::under()`, `LedgerAggregateRootNames::under()` | stored names under your prefix |
-| `Contracts\LedgerAggregateRoot` | posting facts and entries, closing periods |
+| `Contracts\LedgerAggregateRoot` | type hints where you post facts and entries, or close periods. Don't implement it: the checks are in `Infra\Ledger` |
 | `JournalEntry::of()`, `JournalLine`, `JournalSource`, `AccountReference`, `AccountType`, `AccountCode::dimensioned()`, `AccountPair`, `Direction` | your chart and posting rules |
 | `UnsupportedTransactionType` (not final) | refusals of your own, such as a type your chart cannot post |
 | `Shared\Identifier`, `Shared\AggregateRootIdentifier`, `Shared\PayloadValues` | ids and payloads of your own aggregates |

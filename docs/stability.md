@@ -38,6 +38,29 @@ you upgrade.
 Payload keys are listed in stored order. Keys hold the values described above: money and instants
 through `PayloadValues`, accounts as `{"type", "code"}`.
 
+## The PHP API
+
+From `v1.0.0`, only a major version may break the classes in this list. A class marked `@internal` can change in
+any release, so don't use one.
+
+| Namespace | For | Classes |
+|---|---|---|
+| `Contracts` | Values, enums, interfaces and exceptions | `AccountPair`, `AccountReference`, `AccountType`, `AccountingPeriod`, `ClosedAccountingPeriod`, `Direction`, `JournalEntry`, `JournalLine`, `JournalSide`, `JournalSource`, `JournalSourceType`, `LedgerAggregateRoot`, `LedgerId`, `LedgerNotReloaded`, `LedgerRepository`, `PostedTransaction`, `Provenance`, `SourceAlreadyPosted`, `SourcePostedDifferently`, `Transaction`, `TransactionCodec`, `TransactionId`, `TransactionType`, `TransactionTypePackage`, `UnbalancedJournalEntry`, `UnsupportedTransactionType` |
+| `Contracts\Shared` | Base classes for ids | `AggregateRootIdentifier`, `Identifier` |
+| `Core` | Registering types, encoding payloads and naming what is stored | `AccountCode`, `LedgerEventNames`, `LedgerIdentifierNames`, `LedgerPayload`, `PostedTransactionCodec`, `TransactionTypeRegistry` |
+| `Core\Events` | Events | `AccountOpened`, `AccountingPeriodClosed`, `JournalEntryPosted`, `TransactionRecorded` |
+| `Core\Shared` | Encoding money and time | `PayloadValues` |
+| `Infra` | The ledger and its repository | `EventSourcedLedgerRepository`, `Ledger`, `LedgerAggregateRootNames`, `LedgerClassNames` |
+| `Testing\Scenario` | Testing aggregates | `AggregateScenario` |
+| `Testing\Storage` | Testing an event store | `MessageRepositoryTestCase` |
+
+`LedgerAggregateRoot` is for type hints, not for you to implement, and a minor version may add a method to it. An
+implementation of your own would lose the checks for repeated sources, account types and closed periods, which are
+made in `Infra\Ledger`.
+
+You can match on an exception's class, and read its properties. Its message is for people and may be reworded in
+any release.
+
 ## What you own
 
 The ledger cannot freeze what it does not write:

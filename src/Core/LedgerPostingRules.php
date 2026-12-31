@@ -25,6 +25,8 @@ use Psl\Str;
  * entry must carry a non-transaction source matching the one supplied. Your
  * posting policy builds the entry, so a mismatch is programmer error and throws
  * `LogicException`.
+ *
+ * @internal
  */
 final class LedgerPostingRules
 {

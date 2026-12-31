@@ -17,6 +17,10 @@ use Superscript\Monads\Result\Result;
  * {@see recordTransaction()} receives an already-computed {@see JournalEntry}
  * and asserts it belongs to the transaction.
  *
+ * Type-hint it; don't implement it. The refusals below are made by that one
+ * implementation, so another would post without them, and a new command added here
+ * would break it. To test code that posts, use a real ledger: it needs no store.
+ *
  * @extends AggregateRoot<LedgerId>
  */
 interface LedgerAggregateRoot extends AggregateRoot
