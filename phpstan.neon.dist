@@ -1,7 +1,14 @@
 parameters:
     level: max
+    # Every version composer.json allows. PHPStan reads that range by itself, but only this setting makes it
+    # refuse syntax newer than the minimum, such as the pipe operator.
+    phpVersion:
+        min: 80400
+        max: 80600
     paths:
         - src
         - tests
         - examples
+        - features
+        - tools
     reportUnmatchedIgnoredErrors: false

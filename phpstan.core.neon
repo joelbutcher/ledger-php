@@ -1,3 +1,5 @@
 parameters:
     level: max
+    # No phpVersion here, unlike phpstan.neon.dist: core CI also runs this file on the oldest PHPStan the package
+    # allows, which rejects a maximum of 8.6. PHPStan then takes the range from composer.json.
     reportUnmatchedIgnoredErrors: false

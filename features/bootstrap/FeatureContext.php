@@ -11,7 +11,6 @@ use EventSauce\EventSourcing\DefaultHeadersDecorator;
 use EventSauce\EventSourcing\EventSourcedAggregateRootRepository;
 use EventSauce\EventSourcing\Header;
 use EventSauce\EventSourcing\InMemoryMessageRepository;
-use EventSauce\EventSourcing\Serialization\ConstructingMessageSerializer;
 use JoelButcher\Ledger\Contracts\JournalSource;
 use JoelButcher\Ledger\Contracts\LedgerId;
 use JoelButcher\Ledger\Contracts\SourceAlreadyPosted;
@@ -31,8 +30,6 @@ final class FeatureContext implements Context
     /** @var EventSourcedAggregateRootRepository<Ledger>|null */
     private ?EventSourcedAggregateRootRepository $repository = null;
 
-    private ?ConstructingMessageSerializer $serializer = null;
-
     #[Given('an empty ledger stored as JSON under the prefix :prefix')]
     public function anEmptyLedgerStoredAsJson(string $prefix): void
     {
@@ -40,7 +37,6 @@ final class FeatureContext implements Context
 
         $inflector = LedgerClassNames::inflector($prefix);
         $this->messages = new InMemoryMessageRepository();
-        $this->serializer = new ConstructingMessageSerializer($inflector);
         $this->repository = new EventSourcedAggregateRootRepository(
             Ledger::class,
             new JsonRoundTripMessageRepository($this->messages, $inflector),
@@ -66,11 +62,10 @@ final class FeatureContext implements Context
     public function theStoredEventsAreNamed(TableNode $names): void
     {
         $messages = $this->messages ?? throw new RuntimeException('The scenario has no ledger.');
-        $serializer = $this->serializer ?? throw new RuntimeException('The scenario has no serializer.');
         $stored = [];
 
         foreach ($messages->retrieveAll(self::id()) as $message) {
-            $stored[] = $serializer->serializeMessage($message)['headers'][Header::EVENT_TYPE] ?? null;
+            $stored[] = $message->header(Header::EVENT_TYPE);
         }
 
         $expected = array_column($names->getRows(), 0);
