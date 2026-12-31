@@ -11,7 +11,19 @@ upgrade note. From `v1.0.0` the package follows
 Each release's notes are written once, in its GitHub release, and added here automatically when the
 release is published.
 
-## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.7.0...HEAD)
+## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.8.0...HEAD)
+
+## [v0.8.0](https://github.com/joelbutcher/ledger-php/compare/v0.7.0...v0.8.0) - 2026-12-31
+
+- Reverse an entry with `$ledger->reverse()`, which refuses to undo the same entry twice, or one the ledger never posted.
+
+### What's Changed
+
+* Document the recording time and the payload serializer by @joelbutcher in https://github.com/joelbutcher/ledger-php/pull/38
+* Check for every Symfony package, not only the framework bundle by @joelbutcher in https://github.com/joelbutcher/ledger-php/pull/39
+* Add a reverse() command that undoes an entry only once by @joelbutcher in https://github.com/joelbutcher/ledger-php/pull/40
+
+**Full Changelog**: https://github.com/joelbutcher/ledger-php/compare/v0.7.0...v0.8.0
 
 ## [v0.7.0](https://github.com/joelbutcher/ledger-php/compare/v0.6.2...v0.7.0) - 2026-12-31
 
