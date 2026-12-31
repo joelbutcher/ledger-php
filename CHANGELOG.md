@@ -11,7 +11,26 @@ upgrade note. From `v1.0.0` the package follows
 Each release's notes are written once, in its GitHub release, and added here automatically when the
 release is published.
 
-## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.6.1...HEAD)
+## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.6.2...HEAD)
+
+## [v0.6.2](https://github.com/joelbutcher/ledger-php/compare/v0.6.1...v0.6.2) - 2026-12-31
+
+Money in a custom Brick context is now refused with the ledger's own exception, which names the amount. ([#23](https://github.com/joelbutcher/ledger-php/issues/23))
+
+### Fixed
+
+- An amount rounded for cash, or held to extra decimal places, is refused with a `LogicException` when it is posted. It used to fail in `JournalEntry::of()` with an exception of Brick's own.
+- A transaction whose `amountPerSide()` is in another currency than its `money()` is refused with a `LogicException` as well.
+
+### Upgrade note
+
+If you catch Brick's `ContextMismatchException` around `JournalEntry::of()`, catch `LogicException` from `recordEntry()` or `recordTransaction()` instead. No posting that was accepted is now refused, and no stored format changes.
+
+### What's Changed
+
+* Refuse money in a custom context with the ledger's own exception by @joelbutcher in https://github.com/joelbutcher/ledger-php/pull/36
+
+**Full Changelog**: https://github.com/joelbutcher/ledger-php/compare/v0.6.1...v0.6.2
 
 ## [v0.6.1](https://github.com/joelbutcher/ledger-php/compare/v0.6.0...v0.6.1) - 2026-12-31
 
