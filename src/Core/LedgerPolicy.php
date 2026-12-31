@@ -73,10 +73,12 @@ final class LedgerPolicy
         LedgerPostingRules::assertPostsTransaction($transaction, $entry);
         self::assertSourceIsFree($entry, $postedFingerprint, $recordedHere);
 
+        // Before the codec is asked: it would refuse the same amount, and the message would blame the codec.
+        LedgerPostingRules::assertAmountsReadBack($entry);
+
         $fact = TransactionTypeRegistry::global()->assertRecordable($transaction);
         LedgerPostingRules::assertPostsTransaction($fact, $entry);
         LedgerPostingRules::assertMovesMoney($fact);
-        LedgerPostingRules::assertAmountsReadBack($entry);
 
         return $fact;
     }

@@ -16,7 +16,9 @@ use JoelButcher\Ledger\Contracts\JournalLine;
 use JoelButcher\Ledger\Contracts\JournalSource;
 use JoelButcher\Ledger\Contracts\PostedTransaction;
 use JoelButcher\Ledger\Contracts\Provenance;
+use JoelButcher\Ledger\Contracts\Transaction;
 use JoelButcher\Ledger\Contracts\TransactionId;
+use JoelButcher\Ledger\Contracts\TransactionType;
 use JoelButcher\Ledger\Core\LedgerPostingRules;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\MemoTransaction;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\MemoTransfer;
@@ -280,6 +282,50 @@ final class LedgerPostingRulesTest extends TestCase
                 JournalLine::credit($this->revenue(), Money::of('70.00', 'GBP')),
             ],
         ));
+    }
+
+    /** The numbers agree, so only the currency can tell the two apart. */
+    #[Test]
+    public function aFactWhoseSidesMoveAnotherCurrencyIsRefused(): void
+    {
+        $fact = new readonly class($this->transaction()) implements Transaction {
+            public function __construct(
+                private PostedTransaction $posted,
+            ) {}
+
+            public function id(): TransactionId
+            {
+                return $this->posted->id();
+            }
+
+            public function type(): TransactionType
+            {
+                return $this->posted->type();
+            }
+
+            public function money(): Money
+            {
+                return $this->posted->money();
+            }
+
+            public function occurredAt(): Instant
+            {
+                return $this->posted->occurredAt();
+            }
+
+            public function amountPerSide(): Money
+            {
+                return Money::of($this->posted->money()->getAmount(), 'EUR');
+            }
+        };
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('The journal entry total does not match the transaction amount.');
+
+        LedgerPostingRules::assertPostsTransaction($fact, $this->entry(JournalSource::fromTransaction($fact->id()), [
+            JournalLine::debit($this->receivable(), $fact->money()),
+            JournalLine::credit($this->revenue(), $fact->money()),
+        ]));
     }
 
     #[Test]

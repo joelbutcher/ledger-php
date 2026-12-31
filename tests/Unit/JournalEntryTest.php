@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JoelButcher\Ledger\Tests\Unit;
 
 use Brick\DateTime\Instant;
+use Brick\Money\Context\CustomContext;
 use Brick\Money\Money;
 use JoelButcher\Ledger\Contracts\AccountReference;
 use JoelButcher\Ledger\Contracts\AccountType;
@@ -139,6 +140,27 @@ final class JournalEntryTest extends TestCase
             'Journal entry does not balance to zero for currency USD: debits minus credits is USD 1.00.',
             $message,
         );
+    }
+
+    /** Brick can't add these two together. Whether they may be posted is for the ledger to say. */
+    #[Test]
+    public function itBalancesAmountsHeldInDifferentContexts(): void
+    {
+        $entry = $this->entry([
+            JournalLine::debit($this->ar(), Money::of('42.000', 'GBP', new CustomContext(3))),
+            JournalLine::credit($this->revenue(), Money::of('42.00', 'GBP')),
+        ]);
+
+        self::assertCount(2, $entry->lines);
+    }
+
+    #[Test]
+    public function itReportsADifferenceSmallerThanTheMinorUnitExactly(): void
+    {
+        self::assertSame('Journal entry does not balance to zero for currency GBP: debits minus credits is GBP 0.001.', $this->imbalanceMessage([
+            JournalLine::debit($this->ar(), Money::of('42.001', 'GBP', new CustomContext(3))),
+            JournalLine::credit($this->revenue(), Money::of('42.00', 'GBP')),
+        ]));
     }
 
     #[Test]

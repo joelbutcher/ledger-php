@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace JoelButcher\Ledger\Contracts;
 
 use Brick\DateTime\Instant;
+use Brick\Math\BigDecimal;
+use Brick\Money\Context\CustomContext;
+use Brick\Money\Currency;
 use Brick\Money\Money;
 use Psl\Collection\Vector;
 use Psl\Collection\VectorInterface;
@@ -68,32 +71,31 @@ final readonly class JournalEntry
             throw UnbalancedJournalEntry::empty();
         }
 
-        /** @var array<string, Money> $debits */
-        $debits = [];
-        /** @var array<string, Money> $credits */
-        $credits = [];
+        /** @var array<string, BigDecimal> $balances debits less credits */
+        $balances = [];
+        /** @var array<string, Currency> $currencies */
+        $currencies = [];
 
+        // The bare amounts are added up, not the Money: two amounts in different Brick contexts
+        // can't be added, and whether such an amount may be posted is for the ledger to refuse,
+        // not for this constructor, which replay runs too.
         foreach ($lines as $line) {
-            $currency = $line->amount->getCurrency()->getCurrencyCode();
-            // Zero in the line's own currency, not its code's: a currency defined with another
-            // number of decimals must reach the read-back check, not fail to add up here.
-            $debits[$currency] ??= Money::zero($line->amount->getCurrency());
-            $credits[$currency] ??= Money::zero($line->amount->getCurrency());
-
-            if ($line->isDebit()) {
-                $debits[$currency] = $debits[$currency]->plus($line->amount);
-
-                continue;
-            }
-
-            $credits[$currency] = $credits[$currency]->plus($line->amount);
+            $currency = $line->amount->getCurrency();
+            $code = $currency->getCurrencyCode();
+            $balance = $balances[$code] ?? BigDecimal::zero();
+            $currencies[$code] = $currency;
+            $balances[$code] = $line->isDebit()
+                ? $balance->plus($line->amount->getAmount())
+                : $balance->minus($line->amount->getAmount());
         }
 
-        foreach ($debits as $currency => $debited) {
-            $credited = $credits[$currency];
-
-            if (!$debited->isEqualTo($credited)) {
-                throw UnbalancedJournalEntry::forCurrency($currency, $debited->minus($credited));
+        foreach ($balances as $code => $balance) {
+            if (!$balance->isZero()) {
+                throw UnbalancedJournalEntry::forCurrency($code, Money::of(
+                    $balance,
+                    $currencies[$code],
+                    new CustomContext($balance->getScale()),
+                ));
             }
         }
 

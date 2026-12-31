@@ -227,7 +227,8 @@ $entry = JournalEntry::of(JournalSource::fromEvent('sale:inv-1'), $occurredAt, n
   any difference, or when there are no lines.
 - `JournalLine` amounts are strictly positive. The side carries the direction, never the sign.
 - Amounts are stored as a decimal and an ISO 4217 code, so use an ISO currency at its standard number of
-  decimals. The ledger refuses an amount that would not read back the same, such as pounds to four places.
+  decimals. The ledger refuses an amount that would not read back the same, such as pounds to four places,
+  and one in a Brick context other than the default, such as an amount rounded for cash.
 - The ledger never chooses accounts. Building the entry is your posting rule's job.
 
 ## Recording a transaction
@@ -365,7 +366,7 @@ stored shapes.
 | An entry already posted for its source | `SourceAlreadyPosted` (a `LogicException`) |
 | An entry whose source already posted different money | `SourcePostedDifferently` (a `LogicException`) |
 | A source recorded twice on one ledger object, without loading it again | `LedgerNotReloaded` (a `LogicException`) |
-| An amount that would not read back from storage the same, such as a custom currency scale | `LogicException`, or `UnsupportedTransactionType` for the transaction's own amount |
+| An amount that would not read back from storage the same, such as a custom currency scale, or one in a Brick context other than the default | `LogicException`, or `UnsupportedTransactionType` for the transaction's own amount |
 | A transaction whose entry does not match it (other source, time, currency or amount) | `LogicException` |
 | A transaction of your own class whose `money()` is zero or negative | `LogicException` |
 | A transaction-backed source passed to `recordEntry()`, or an entry whose source is not the one passed | `LogicException` |
