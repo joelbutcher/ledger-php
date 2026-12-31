@@ -11,7 +11,29 @@ upgrade note. From `v1.0.0` the package follows
 Each release's notes are written once, in its GitHub release, and added here automatically when the
 release is published.
 
-## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.5.0...HEAD)
+## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.6.0...HEAD)
+
+## [v0.6.0](https://github.com/joelbutcher/ledger-php/compare/v0.5.0...v0.6.0) - 2026-12-31
+
+Two different accounts can no longer be given the same code by accident. ([#22](https://github.com/joelbutcher/ledger-php/issues/22))
+
+### Fixed
+
+- `AccountCode::dimensioned()` refuses a role that contains a colon. `('receivable', 'eu:acme')` and `('receivable:eu', 'acme')` used to give the same code, so the two would have shared a balance.
+
+### Upgrade note
+
+`AccountCode::dimensioned()` throws `InvalidArgumentException` when the role contains a colon. If you already use such a role, move the split and the code stays the same: `dimensioned('receivable:eu', 'acme')` becomes `dimensioned('receivable', 'eu:acme')`.
+
+Codes already stored still load. No stored format changes.
+
+### What's Changed
+
+* Test every check AggregateScenario makes, and gate all of src by @joelbutcher in https://github.com/joelbutcher/ledger-php/pull/32
+* Close the gaps in what the gate checks by @joelbutcher in https://github.com/joelbutcher/ledger-php/pull/33
+* Refuse a colon in an account role by @joelbutcher in https://github.com/joelbutcher/ledger-php/pull/34
+
+**Full Changelog**: https://github.com/joelbutcher/ledger-php/compare/v0.5.0...v0.6.0
 
 ## [v0.5.0](https://github.com/joelbutcher/ledger-php/compare/v0.4.0...v0.5.0) - 2026-12-30
 
