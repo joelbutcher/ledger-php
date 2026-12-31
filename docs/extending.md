@@ -274,6 +274,7 @@ classes of yours.
 | `Contracts\TransactionCodec` | storing those facts in a shape you own |
 | `Contracts\TransactionTypePackage` and `TransactionTypeRegistry::registerPackage()` | a library's types, codec and retired types |
 | `TransactionTypeRegistry::registerApplication()` | an application's `x_` types |
+| EventSauce's `SnapshotRepository` | keeping [snapshots](guide.md#snapshots) of long ledgers |
 | `Infra\LedgerPayloadSerializer` | a [registry for each ledger](#a-registry-for-each-ledger) |
 | `Contracts\Provenance` | recording what produced a fact, with your own type names or backed enum |
 | `LedgerEventNames::under()`, `LedgerIdentifierNames::under()`, `LedgerAggregateRootNames::under()` | stored names under your prefix |

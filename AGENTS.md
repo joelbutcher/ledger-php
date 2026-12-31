@@ -95,6 +95,10 @@ Replay rebuilds events through the same constructors that check new input. A str
 therefore also applies to facts already stored, and can make existing books unreadable. After `v0.1.0`, put a new rule
 in the policy that runs before recording, not in a constructor that replay uses.
 
+A snapshot is not frozen, but it is versioned. Raise `LedgerSnapshotState::VERSION` when its array changes, and also
+when `Ledger` would remember something else for the same events, such as a new kind of `EntryFingerprint` or a change
+to an `apply*` method. `LedgerSnapshotTest` pins the array, and can't see every change of the second kind.
+
 Registration checklist (the gate fails until each step is done):
 - New event → `final` and implementing `SerializablePayload` (`mago guard` refuses it otherwise), `LedgerEventNames::EVENTS` (PHPStan rejects recording an event it lacks), a serialization round trip in `LedgerEventSerializationTest`, a pin in
   `FrozenFormatsTest`, and a row in `docs/reference/event-names.md`.

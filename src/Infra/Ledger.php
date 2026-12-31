@@ -6,6 +6,9 @@ namespace JoelButcher\Ledger\Infra;
 
 use Brick\DateTime\Instant;
 use EventSauce\EventSourcing\AggregateRootBehaviour;
+use EventSauce\EventSourcing\AggregateRootId;
+use EventSauce\EventSourcing\Snapshotting\AggregateRootWithSnapshotting;
+use EventSauce\EventSourcing\Snapshotting\SnapshottingBehaviour;
 use JoelButcher\Ledger\Contracts\AccountingPeriod;
 use JoelButcher\Ledger\Contracts\AccountReference;
 use JoelButcher\Ledger\Contracts\AccountType;
@@ -15,6 +18,7 @@ use JoelButcher\Ledger\Contracts\JournalSource;
 use JoelButcher\Ledger\Contracts\LedgerAggregateRoot;
 use JoelButcher\Ledger\Contracts\LedgerId;
 use JoelButcher\Ledger\Contracts\Transaction;
+use JoelButcher\Ledger\Contracts\UnreadableLedgerSnapshot;
 use JoelButcher\Ledger\Core\Corrections;
 use JoelButcher\Ledger\Core\EntryFingerprint;
 use JoelButcher\Ledger\Core\Events\AccountingPeriodClosed;
@@ -24,6 +28,7 @@ use JoelButcher\Ledger\Core\Events\TransactionRecorded;
 use JoelButcher\Ledger\Core\LedgerEventNames;
 use JoelButcher\Ledger\Core\LedgerPolicy;
 use JoelButcher\Ledger\Core\LedgerPostingRules;
+use JoelButcher\Ledger\Core\LedgerSnapshotState;
 use JoelButcher\Ledger\Core\SourceKey;
 use JoelButcher\Ledger\Core\TransactionTypeRegistry;
 use LogicException;
@@ -40,10 +45,11 @@ use function Superscript\Monads\Result\Ok;
  * Posting into a closed accounting period is an expected outcome rather than a
  * programmer error, so it comes back as an `Err` with nothing recorded.
  */
-final class Ledger implements LedgerAggregateRoot
+final class Ledger implements LedgerAggregateRoot, AggregateRootWithSnapshotting
 {
     /** @use AggregateRootBehaviour<LedgerId> */
     use AggregateRootBehaviour;
+    use SnapshottingBehaviour;
 
     /** @var array<string, string> source key => {@see EntryFingerprint} of what it posted */
     private array $postedSources = [];
@@ -58,6 +64,9 @@ final class Ledger implements LedgerAggregateRoot
 
     /** Null until a posting corrects another. */
     private ?Corrections $corrections = null;
+
+    /** Whether this object recorded anything, so that it may hold more than the store does. */
+    private bool $recordedHere = false;
 
     /** @var array<string, AccountType> account code => classification */
     private array $openedAccounts = [];
@@ -219,6 +228,48 @@ final class Ledger implements LedgerAggregateRoot
     private function record(object $event): void
     {
         $this->recordThat($event);
+        $this->recordedHere = true;
+    }
+
+    /**
+     * What a snapshot stores. A ledger that recorded something is refused, saved or not:
+     * it can't tell the difference, and a snapshot of a posting that was never stored
+     * would report it as posted for good.
+     *
+     * @return array<string, mixed>
+     */
+    protected function createSnapshotState(): array
+    {
+        if ($this->recordedHere) {
+            throw new LogicException(
+                'This ledger object recorded something, and cannot tell whether it was saved. Load the ledger again '
+                . 'before taking a snapshot.',
+            );
+        }
+
+        return new LedgerSnapshotState(
+            $this->postedSources,
+            $this->openedAccounts,
+            $this->closedThrough,
+            $this->corrections ?? new Corrections(),
+        )->toArray();
+    }
+
+    /**
+     * @param LedgerId $id
+     *
+     * @throws UnreadableLedgerSnapshot when another version of this package stored it, or it is damaged
+     */
+    protected static function reconstituteFromSnapshotState(AggregateRootId $id, mixed $state): self
+    {
+        $snapshot = LedgerSnapshotState::fromArray($state);
+        $ledger = new self($id);
+        $ledger->postedSources = $snapshot->postedSources;
+        $ledger->openedAccounts = $snapshot->openedAccounts;
+        $ledger->closedThrough = $snapshot->closedThrough;
+        $ledger->corrections = $snapshot->corrections->isEmpty() ? null : $snapshot->corrections;
+
+        return $ledger;
     }
 
     protected function applyAccountOpened(AccountOpened $event): void

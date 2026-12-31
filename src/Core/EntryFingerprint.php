@@ -21,7 +21,8 @@ use Psl\Vec;
  * the date: an entry dated "now" gets a new date each time its message is
  * redelivered, and it is still the same posting.
  *
- * It is worked out on every replay and never stored, so how it is made can change.
+ * It is worked out on every replay and never stored in an event, so how it is made can
+ * change. A snapshot does store it, so change {@see LedgerSnapshotState::VERSION} too.
  *
  * @internal
  */

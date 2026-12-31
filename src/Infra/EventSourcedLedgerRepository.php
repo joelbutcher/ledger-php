@@ -14,10 +14,19 @@ use EventSauce\EventSourcing\MessageDecorator;
 use EventSauce\EventSourcing\MessageDecoratorChain;
 use EventSauce\EventSourcing\MessageDispatcher;
 use EventSauce\EventSourcing\MessageRepository;
+use EventSauce\EventSourcing\Snapshotting\Snapshot;
+use EventSauce\EventSourcing\Snapshotting\SnapshotRepository;
+use EventSauce\EventSourcing\UnableToReconstituteAggregateRoot;
+use Generator;
 use InvalidArgumentException;
+use JoelButcher\Ledger\Contracts\LedgerId;
 use JoelButcher\Ledger\Contracts\LedgerRepository;
+use JoelButcher\Ledger\Contracts\UnreadableLedgerSnapshot;
+use JoelButcher\Ledger\Core\EventIdentity;
 use JoelButcher\Ledger\Core\TransactionTypeRegistry;
 use LogicException;
+use Psl\Type;
+use Throwable;
 
 /**
  * Loads and saves ledgers through your message repository, and makes sure that
@@ -30,6 +39,9 @@ use LogicException;
  *
  * Your message serializer is the one place this can't reach: it is inside your
  * message repository, and must be given the same inflector.
+ *
+ * Loading replays the whole stream. Pass a snapshot repository, and call
+ * {@see storeSnapshot()} now and then, to replay only what came after the snapshot.
  *
  * ```php
  * $ledgers = new EventSourcedLedgerRepository($messageRepository, LedgerClassNames::inflector('acme'));
@@ -50,15 +62,18 @@ final readonly class EventSourcedLedgerRepository implements LedgerRepository
      * @param ?TransactionTypeRegistry $types the registry to check transactions against, or null for the global one.
      *                                        Give the same one to your message serializer, in a
      *                                        {@see LedgerPayloadSerializer}
+     * @param ?SnapshotRepository $snapshots where {@see storeSnapshot()} keeps snapshots, so that a long ledger
+     *                                       loads without replaying all of it
      *
      * @throws InvalidArgumentException when the inflector does not give every ledger class its ledger name
      */
     public function __construct(
-        MessageRepository $messages,
+        private MessageRepository $messages,
         ClassNameInflector $inflector,
         ?MessageDispatcher $dispatcher = null,
         ?MessageDecorator $decorator = null,
         private ?TransactionTypeRegistry $types = null,
+        private ?SnapshotRepository $snapshots = null,
     ) {
         LedgerClassNames::assertNamedBy($inflector);
 
@@ -71,9 +86,101 @@ final readonly class EventSourcedLedgerRepository implements LedgerRepository
         );
     }
 
+    /**
+     * Loads a ledger from its snapshot and the events after it, or from all its events when
+     * there is no snapshot that can be used. Either way the ledger is the same.
+     */
     public function retrieve(AggregateRootId $aggregateRootId): Ledger
     {
-        return $this->ledgers->retrieve($aggregateRootId)->usingTypes($this->types);
+        $ledger = $this->fromSnapshot($aggregateRootId) ?? $this->ledgers->retrieve($aggregateRootId);
+
+        return $ledger->usingTypes($this->types);
+    }
+
+    /**
+     * Stores a snapshot of a ledger as its events leave it now. It replays every event,
+     * so that nothing wrong with an earlier snapshot is carried over, and it never uses an
+     * object you posted to, which may hold a posting that was never saved.
+     *
+     * It stores nothing for a ledger without events.
+     *
+     * @throws LogicException when this repository was built without a snapshot repository
+     */
+    public function storeSnapshot(LedgerId $id): void
+    {
+        if ($this->snapshots === null) {
+            throw new LogicException('Pass a snapshot repository to EventSourcedLedgerRepository to store snapshots.');
+        }
+
+        $snapshot = $this->ledgers->retrieve($id)->createSnapshot();
+        $version = $snapshot->aggregateRootVersion();
+        $messages = $this->messages->retrieveAllAfterVersion($id, $version - 1);
+
+        if ($messages->valid()) {
+            $this->snapshots->persist(new Snapshot($id, $version, [
+                'taken_at' => EventIdentity::of($messages->current()),
+                'ledger' => $snapshot->state(),
+            ]));
+        }
+    }
+
+    /**
+     * Null when there is no snapshot, or when it can't be trusted: this version of the
+     * package can't read it, or the stream does not hold the event it was taken at, as
+     * after a rollback or after restoring an older copy of the event store.
+     */
+    private function fromSnapshot(AggregateRootId $id): ?Ledger
+    {
+        $snapshot = $this->snapshots?->retrieve($id);
+
+        if ($snapshot === null || $snapshot->aggregateRootId()->toString() !== $id->toString()) {
+            return null;
+        }
+
+        $version = $snapshot->aggregateRootVersion();
+        $state = $snapshot->state();
+
+        try {
+            // Starts at the event the snapshot was taken at, to see that it is there.
+            $messages = $this->messages->retrieveAllAfterVersion($id, $version - 1);
+
+            if (
+                !$messages->valid()
+                || !Type\dict(Type\string(), Type\mixed())->matches($state)
+                || ($state['taken_at'] ?? null) !== EventIdentity::of($messages->current())
+            ) {
+                return null;
+            }
+
+            return Ledger::reconstituteFromSnapshotAndEvents(
+                new Snapshot($id, $version, $state['ledger'] ?? null),
+                self::eventsAfter($version, $messages),
+            );
+        } catch (UnreadableLedgerSnapshot) {
+            return null;
+        } catch (Throwable $exception) {
+            throw UnableToReconstituteAggregateRoot::becauseOf($exception->getMessage(), $exception);
+        }
+    }
+
+    /**
+     * Skips every message at the snapshot's version, because an upcaster can split one event
+     * into several. The version comes from the message repository, as it does in a full
+     * replay, because the repository may leave out the last event.
+     *
+     * @param Generator<mixed, Message> $messages
+     *
+     * @return Generator<int, object, void, 0|positive-int> the events, and then the version of the last one
+     */
+    private static function eventsAfter(int $version, Generator $messages): Generator
+    {
+        for (; $messages->valid(); $messages->next()) {
+            if ($messages->current()->aggregateVersion() !== $version) {
+                yield $messages->current()->payload();
+            }
+        }
+
+        return Type\uint()->assert($messages->getReturn());
     }
 
     /**

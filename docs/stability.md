@@ -45,7 +45,7 @@ any release, so don't use one.
 
 | Namespace | For | Classes |
 |---|---|---|
-| `Contracts` | Values, enums, interfaces and exceptions | `AccountPair`, `AccountReference`, `AccountType`, `AccountingPeriod`, `ClosedAccountingPeriod`, `Direction`, `EntryAlreadyReversed`, `EntryNotPosted`, `EntryPartlyCorrected`, `JournalEntry`, `JournalLine`, `JournalSide`, `JournalSource`, `JournalSourceType`, `LedgerAggregateRoot`, `LedgerId`, `LedgerNotReloaded`, `LedgerRepository`, `PostedTransaction`, `Provenance`, `SourceAlreadyPosted`, `SourcePostedDifferently`, `Transaction`, `TransactionCodec`, `TransactionId`, `TransactionType`, `TransactionTypePackage`, `UnbalancedJournalEntry`, `UnsupportedTransactionType` |
+| `Contracts` | Values, enums, interfaces and exceptions | `AccountPair`, `AccountReference`, `AccountType`, `AccountingPeriod`, `ClosedAccountingPeriod`, `Direction`, `EntryAlreadyReversed`, `EntryNotPosted`, `EntryPartlyCorrected`, `JournalEntry`, `JournalLine`, `JournalSide`, `JournalSource`, `JournalSourceType`, `LedgerAggregateRoot`, `LedgerId`, `LedgerNotReloaded`, `LedgerRepository`, `PostedTransaction`, `Provenance`, `SourceAlreadyPosted`, `SourcePostedDifferently`, `Transaction`, `TransactionCodec`, `TransactionId`, `TransactionType`, `TransactionTypePackage`, `UnbalancedJournalEntry`, `UnreadableLedgerSnapshot`, `UnsupportedTransactionType` |
 | `Contracts\Shared` | Base classes for ids | `AggregateRootIdentifier`, `Identifier` |
 | `Core` | Registering types, encoding payloads and naming what is stored | `AccountCode`, `LedgerEventNames`, `LedgerIdentifierNames`, `LedgerPayload`, `PostedTransactionCodec`, `TransactionTypeRegistry` |
 | `Core\Events` | Events | `AccountOpened`, `AccountingPeriodClosed`, `JournalEntryPosted`, `TransactionRecorded` |
@@ -60,6 +60,12 @@ made in `Infra\Ledger`.
 
 You can match on an exception's class, and read its properties. Its message is for people and may be reworded in
 any release.
+
+## What is not frozen
+
+A [snapshot's](guide.md#snapshots) state may change in any release. It is a copy that can always be made again, so a
+version that can't read an older one ignores it and replays the events. Don't read it yourself, and don't keep it as
+a record.
 
 ## What you own
 

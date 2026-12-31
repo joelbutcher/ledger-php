@@ -22,6 +22,7 @@ use JoelButcher\Ledger\Infra\Ledger;
 use JoelButcher\Ledger\Infra\LedgerClassNames;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Books;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\JsonRoundTripMessageRepository;
+use JoelButcher\Ledger\Tests\Contract\Fixtures\JsonSnapshotRepository;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\RandomBooks;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\VersionCheckingMessageRepository;
 use LogicException;
@@ -56,6 +57,11 @@ final class LedgerInvariantsTest extends TestCase
 
     private EventSourcedLedgerRepository $ledgers;
 
+    /** The same stream, loaded through snapshots. */
+    private EventSourcedLedgerRepository $snapshotted;
+
+    private int $sent = 0;
+
     /** The ledger that is never reloaded. */
     private Ledger $live;
 
@@ -83,6 +89,11 @@ final class LedgerInvariantsTest extends TestCase
 
         $this->messages = new JsonRoundTripMessageRepository(new VersionCheckingMessageRepository());
         $this->ledgers = new EventSourcedLedgerRepository($this->messages, LedgerClassNames::inflector('acme'));
+        $this->snapshotted = new EventSourcedLedgerRepository(
+            $this->messages,
+            LedgerClassNames::inflector('acme'),
+            snapshots: new JsonSnapshotRepository(),
+        );
         $this->live = Ledger::open(self::id());
     }
 
@@ -323,6 +334,17 @@ final class LedgerInvariantsTest extends TestCase
 
         $this->recorded = [...$this->recorded, ...$written];
         $this->ledgers->persistEvents(self::id(), $this->live->aggregateRootVersion(), ...$events);
+
+        // Every third time, so most loads have both a snapshot and events after it.
+        if ((++$this->sent % 3) === 0) {
+            $this->snapshotted->storeSnapshot(self::id());
+        }
+
+        self::assertEquals(
+            $this->ledgers->retrieve(self::id()),
+            $this->snapshotted->retrieve(self::id()),
+            "{$this->context} a ledger from a snapshot must be the same as a replayed one.",
+        );
     }
 
     /**
