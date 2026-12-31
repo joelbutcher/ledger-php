@@ -11,7 +11,17 @@ upgrade note. From `v1.0.0` the package follows
 Each release's notes are written once, in its GitHub release, and added here automatically when the
 release is published.
 
-## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.8.0...HEAD)
+## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.9.0...HEAD)
+
+## [v0.9.0](https://github.com/joelbutcher/ledger-php/compare/v0.8.0...v0.9.0) - 2026-12-31
+
+- Give a ledger its own registry of transaction types, with the `types` argument of `EventSourcedLedgerRepository` and the new `LedgerPayloadSerializer`. The global registry is still the default.
+
+### What's Changed
+
+* Let each ledger have its own registry of transaction types by @joelbutcher in https://github.com/joelbutcher/ledger-php/pull/41
+
+**Full Changelog**: https://github.com/joelbutcher/ledger-php/compare/v0.8.0...v0.9.0
 
 ## [v0.8.0](https://github.com/joelbutcher/ledger-php/compare/v0.7.0...v0.8.0) - 2026-12-31
 
