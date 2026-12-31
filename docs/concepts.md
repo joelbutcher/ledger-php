@@ -25,7 +25,7 @@ things would otherwise share one name.
 
 A code is a plain string. When one role is split by something, such as a receivable per customer,
 `AccountCode::dimensioned('receivable', 'tenant_7')` builds `receivable:tenant_7`, the one format the
-ledger uses for that. Split by an opaque id, never by a name or an email address: codes are
+ledger uses for that. A role can't contain a colon, so two different pairs never give the same code. Split by an opaque id, never by a name or an email address: codes are
 [stored forever](stability.md#keep-personal-data-out).
 
 ## Journal entries

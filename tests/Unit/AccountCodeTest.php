@@ -19,6 +19,20 @@ final class AccountCodeTest extends TestCase
         self::assertSame('clearing:acme', AccountCode::dimensioned('clearing', 'acme'));
     }
 
+    /** Both would otherwise be `receivable:eu:acme`, one account for two different things. */
+    #[Test]
+    public function twoDifferentPairsNeverShareACode(): void
+    {
+        self::assertSame('receivable:eu:acme', AccountCode::dimensioned('receivable', 'eu:acme'));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'The account role "receivable:eu" cannot contain a colon: the first one in a code ends the role.',
+        );
+
+        AccountCode::dimensioned('receivable:eu', 'acme');
+    }
+
     #[Test]
     public function itRejectsAnEmptyDimensionRatherThanProduceAMalformedCode(): void
     {
