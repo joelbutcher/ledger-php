@@ -199,6 +199,8 @@ for ($attempt = 1; ; $attempt++) {
         if ($attempt === 5 || !$exception->getPrevious() instanceof UniqueConstraintViolationException) {
             throw $exception;
         }
+
+        usleep(random_int(1_000, 50_000) * $attempt);     // so the same two don't collide again
     }
 }
 ```
@@ -345,8 +347,8 @@ Post what is left with `recordEntry()`, or reverse the correction first.
 
 ## How big a ledger can get
 
-Loading a ledger replays its whole stream, and every posting loads it first. There are no snapshots, so
-the cost grows in a straight line with the number of entries:
+Loading a ledger replays its whole stream, and every posting loads it first. Without
+[snapshots](#snapshots), the cost grows in a straight line with the number of entries:
 
 | Entries | Load time | Memory kept | Database size |
 |---|---|---|---|
@@ -361,11 +363,42 @@ store before relying on these.
 Writers to one ledger also compete: each posting needs the next version, so two at once means one
 [retries](#when-two-processes-post-at-once).
 
-When either starts to hurt, split the books: one ledger per legal entity, or a new one each financial year
+A snapshot shortens the load, but not the queue of writers. When that starts to hurt, split the books: one ledger per legal entity, or a new one each financial year
 that starts with an entry carrying the closing balances forward. The ledger refuses a repeated source, a
 changed account type and a closed period only **within one ledger**, so a source must always go to the same
 one. For balances and reports, build a projection from the [events](#events) rather than loading the
 ledger.
+
+### Snapshots
+
+A snapshot stores what a ledger remembers, so that loading it replays only the events that came after. Pass an
+EventSauce `SnapshotRepository` of your own, and `retrieve()` uses it:
+
+```php
+$ledgers = new EventSourcedLedgerRepository(
+    $messageRepository,
+    LedgerClassNames::inflector('acme'),
+    snapshots: $snapshotRepository,           // yours
+);
+
+$ledgers->storeSnapshot($id);                 // now and then, for example from a nightly job
+```
+
+At 100,000 entries, rebuilding a ledger from its snapshot took about 0.01 s in place of 1.1 s, not counting the
+database. The snapshot was 5.4 MB of JSON, so check that your column can hold it.
+
+- **What to store.** `$snapshot->state()` is a plain array that survives JSON. Keep it with the ledger's id and
+  `$snapshot->aggregateRootVersion()`, one row for each ledger, and replace the row each time.
+- **A snapshot is a cache.** The events are still the books, so you can delete every snapshot at any time. The ledger
+  replays the whole stream instead of using one that another version of this package wrote, or one whose last event
+  is no longer in the stream, as after a rollback. After you upgrade, store new ones: until then loading may be as
+  slow as without them. If a stored row can't be decoded, return `null` from your repository.
+- **Store new ones when you change history.** If you edit stored rows, restore an older event store, or change how
+  events are read, such as with an upcaster, delete the old snapshots first. The ledger can't notice every such
+  change.
+- **`storeSnapshot()` replays the whole stream**, so run it from a job rather than after each posting. It never uses
+  an object you have posted to, because that may hold a posting that was never saved. `$ledger->createSnapshot()`
+  refuses such an object too.
 
 ## Events
 
