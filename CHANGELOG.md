@@ -37,7 +37,15 @@ None. Without a snapshot repository a ledger loads as before, and no stored form
 
 ## [v0.9.0](https://github.com/joelbutcher/ledger-php/compare/v0.8.0...v0.9.0) - 2026-12-31
 
-- Give a ledger its own registry of transaction types, with the `types` argument of `EventSourcedLedgerRepository` and the new `LedgerPayloadSerializer`. The global registry is still the default.
+A ledger can now have a registry of transaction types of its own. ([#20](https://github.com/joelbutcher/ledger-php/issues/20))
+
+### Added
+
+- `EventSourcedLedgerRepository` and `Ledger::open()` take an optional registry as `types`, and the new `LedgerPayloadSerializer` stores transactions through one. Pass the same registry to each. See [A registry for each ledger](https://github.com/joelbutcher/ledger-php/blob/main/docs/extending.md#a-registry-for-each-ledger).
+
+### Upgrade note
+
+None. Without a registry of its own a ledger uses the global one, as before, and no stored format changes.
 
 ### What's Changed
 
@@ -47,7 +55,15 @@ None. Without a snapshot repository a ledger loads as before, and no stored form
 
 ## [v0.8.0](https://github.com/joelbutcher/ledger-php/compare/v0.7.0...v0.8.0) - 2026-12-31
 
-- Reverse an entry with `$ledger->reverse()`, which refuses to undo the same entry twice, or one the ledger never posted.
+A ledger can now reverse an entry for you, and won't undo the same one twice. ([#19](https://github.com/joelbutcher/ledger-php/issues/19))
+
+### Added
+
+- `$ledger->reverse($original, $source, $occurredAt)` posts the mirror image of an entry. It refuses an entry the ledger never posted (`EntryNotPosted`), one already undone (`EntryAlreadyReversed`) and one already corrected in part (`EntryPartlyCorrected`). See [Correcting a mistake](https://github.com/joelbutcher/ledger-php/blob/main/docs/guide.md#correcting-a-mistake).
+
+### Upgrade note
+
+None. `recordEntry()` works as before, and no stored format changes. For a full reversal, use `reverse()` in place of `reversedAs()` followed by `recordEntry()`.
 
 ### What's Changed
 
