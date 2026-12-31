@@ -53,10 +53,11 @@ use UnitEnum;
  * confirms a fact would replay as itself, and that its codec can store it and
  * read it back, before anything is recorded.
  *
- * EventSauce rebuilds events through a static `fromPayload()`, so the registry
- * replay reads through has to be reachable from there: that is
- * {@see global()}. Tests that need isolation build their own with
- * {@see empty()} and the `with…()` methods, which never touch it.
+ * Unless told otherwise, EventSauce rebuilds events through a static
+ * `fromPayload()`, so the registry replay reads through has to be reachable from
+ * there: that is {@see global()}. A ledger can have a registry of its own instead,
+ * built with {@see empty()} and the `with…()` methods, which never touch the global
+ * one. Pass it to the ledger's repository and to its payload serializer.
  */
 final class TransactionTypeRegistry
 {
@@ -120,7 +121,7 @@ final class TransactionTypeRegistry
     }
 
     /**
-     * A registry holding nothing, for tests that must not share {@see global()}.
+     * A registry holding nothing, for a ledger or a test that must not share {@see global()}.
      */
     public static function empty(): self
     {

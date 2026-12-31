@@ -25,6 +25,7 @@ use JoelButcher\Ledger\Core\LedgerEventNames;
 use JoelButcher\Ledger\Core\LedgerPolicy;
 use JoelButcher\Ledger\Core\LedgerPostingRules;
 use JoelButcher\Ledger\Core\SourceKey;
+use JoelButcher\Ledger\Core\TransactionTypeRegistry;
 use LogicException;
 use Superscript\Monads\Result\Result;
 
@@ -64,9 +65,41 @@ final class Ledger implements LedgerAggregateRoot
     /** Exclusive: nothing dated before this may be posted. Null while no period has been closed. */
     private ?Instant $closedThrough = null;
 
-    public static function open(LedgerId $id): self
+    /** Null for the global registry, which is looked up at each posting because it can still grow. */
+    private ?TransactionTypeRegistry $types = null;
+
+    /**
+     * @param ?TransactionTypeRegistry $types the registry to check transactions against, or null for the global one
+     */
+    public static function open(LedgerId $id, ?TransactionTypeRegistry $types = null): self
     {
-        return new self($id);
+        return new self($id)->usingTypes($types);
+    }
+
+    /**
+     * EventSauce builds the ledger from its events alone, so the repository gives it the
+     * registry afterwards.
+     *
+     * @internal pass `types` to {@see EventSourcedLedgerRepository} or {@see open()}
+     */
+    public function usingTypes(?TransactionTypeRegistry $types): self
+    {
+        $this->types = $types;
+
+        return $this;
+    }
+
+    /**
+     * Whether this ledger checks transactions against the same registry as the repository
+     * that is about to save it.
+     *
+     * @internal
+     */
+    public function checksAgainst(?TransactionTypeRegistry $types): bool
+    {
+        $global = TransactionTypeRegistry::global();
+
+        return ($this->types ?? $global) === ($types ?? $global);
     }
 
     #[\NoDiscard('an Err means nothing was recorded')]
@@ -78,6 +111,7 @@ final class Ledger implements LedgerAggregateRoot
             $entry,
             $this->postedSources[$key] ?? null,
             $this->sourcesRecordedHere[$key] ?? false,
+            $this->types ?? TransactionTypeRegistry::global(),
         );
 
         $accounts = LedgerPolicy::accountsToOpen($entry, $this->openedAccounts);

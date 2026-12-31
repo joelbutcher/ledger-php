@@ -16,6 +16,8 @@ use EventSauce\EventSourcing\MessageDispatcher;
 use EventSauce\EventSourcing\MessageRepository;
 use InvalidArgumentException;
 use JoelButcher\Ledger\Contracts\LedgerRepository;
+use JoelButcher\Ledger\Core\TransactionTypeRegistry;
+use LogicException;
 
 /**
  * Loads and saves ledgers through your message repository, and makes sure that
@@ -45,6 +47,9 @@ final readonly class EventSourcedLedgerRepository implements LedgerRepository
      * @param ?MessageDecorator $decorator adds headers of your own, such as an actor or a correlation id. It runs
      *                                     after the default headers, so it can also replace the time of recording,
      *                                     but not the event's name
+     * @param ?TransactionTypeRegistry $types the registry to check transactions against, or null for the global one.
+     *                                        Give the same one to your message serializer, in a
+     *                                        {@see LedgerPayloadSerializer}
      *
      * @throws InvalidArgumentException when the inflector does not give every ledger class its ledger name
      */
@@ -53,6 +58,7 @@ final readonly class EventSourcedLedgerRepository implements LedgerRepository
         ClassNameInflector $inflector,
         ?MessageDispatcher $dispatcher = null,
         ?MessageDecorator $decorator = null,
+        private ?TransactionTypeRegistry $types = null,
     ) {
         LedgerClassNames::assertNamedBy($inflector);
 
@@ -67,11 +73,24 @@ final readonly class EventSourcedLedgerRepository implements LedgerRepository
 
     public function retrieve(AggregateRootId $aggregateRootId): Ledger
     {
-        return $this->ledgers->retrieve($aggregateRootId);
+        return $this->ledgers->retrieve($aggregateRootId)->usingTypes($this->types);
     }
 
+    /**
+     * @throws LogicException when the ledger was opened with another registry of transaction types than this
+     *     repository has, because its transactions were not checked against the one that stores them
+     */
     public function persist(object $aggregateRoot): void
     {
+        // Asked before the events are released, so a refused ledger still holds them.
+        if ($aggregateRoot instanceof Ledger && !$aggregateRoot->checksAgainst($this->types)) {
+            throw new LogicException(
+                "Ledger {$aggregateRoot->aggregateRootId()->toString()} was opened with another registry of "
+                . 'transaction types than this repository. Load it from this repository, or pass the same registry '
+                . 'to Ledger::open().',
+            );
+        }
+
         $this->persistEvents(
             $aggregateRoot->aggregateRootId(),
             $aggregateRoot->aggregateRootVersion(),

@@ -50,7 +50,7 @@ any release, so don't use one.
 | `Core` | Registering types, encoding payloads and naming what is stored | `AccountCode`, `LedgerEventNames`, `LedgerIdentifierNames`, `LedgerPayload`, `PostedTransactionCodec`, `TransactionTypeRegistry` |
 | `Core\Events` | Events | `AccountOpened`, `AccountingPeriodClosed`, `JournalEntryPosted`, `TransactionRecorded` |
 | `Core\Shared` | Encoding money and time | `PayloadValues` |
-| `Infra` | The ledger and its repository | `EventSourcedLedgerRepository`, `Ledger`, `LedgerAggregateRootNames`, `LedgerClassNames` |
+| `Infra` | The ledger and its repository | `EventSourcedLedgerRepository`, `Ledger`, `LedgerAggregateRootNames`, `LedgerClassNames`, `LedgerPayloadSerializer` |
 | `Testing\Scenario` | Testing aggregates | `AggregateScenario` |
 | `Testing\Storage` | Testing an event store | `MessageRepositoryTestCase` |
 
