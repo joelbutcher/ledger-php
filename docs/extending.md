@@ -128,16 +128,49 @@ The rules every registrant shares:
 - **Names are owned.** `ownerOf($wireName)` reports the package that registered or retired a name, or
   `application` for an application's.
 
-`TransactionTypeRegistry::global()` is the registry the ledger reads at record and replay time.
-`registerPackage()` and `registerApplication()` add to it. To check a set of registrations without
-touching it, build your own: `TransactionTypeRegistry::empty()->withPackage(...)->withApplication(...)`
-returns a new registry each time.
+`TransactionTypeRegistry::global()` is the registry the ledger reads at record and replay time, unless you
+[give it another](#a-registry-for-each-ledger). `registerPackage()` and `registerApplication()` add to it.
+To check a set of registrations without touching it, build your own:
+`TransactionTypeRegistry::empty()->withPackage(...)->withApplication(...)` returns a new registry each time.
 
 Register before the first stream is read. A package that wants to be ready with no boot code can
 register from a file in Composer's `autoload.files`.
 
 [`examples/02-register-a-type-package.php`](../examples/02-register-a-type-package.php) shows a package,
 an application type and each refusal.
+
+### A registry for each ledger
+
+Most applications need only the global registry. If one process holds two kinds of ledger that store a type
+through different codecs, or must not share their types, give each its own registry. Pass it in two places:
+
+```php
+use EventSauce\EventSourcing\Serialization\ConstructingMessageSerializer;
+use JoelButcher\Ledger\Infra\EventSourcedLedgerRepository;
+use JoelButcher\Ledger\Infra\LedgerPayloadSerializer;
+
+$types = TransactionTypeRegistry::empty()->withPackage(new RentPackage());
+
+$serializer = new ConstructingMessageSerializer($inflector, new LedgerPayloadSerializer($types));
+$ledgers = new EventSourcedLedgerRepository($messageRepository, $inflector, types: $types);
+```
+
+`$serializer` goes to your message repository, as in the [guide](guide.md#storing-a-ledger), and to anything else
+that reads the stored messages, such as a queue. **Use the same registry in both places.** The repository's one
+checks a transaction before it is recorded, and the serializer's one stores it. The ledger can't compare them,
+because the serializer is inside your message repository. With two different ones, a transaction can fail to save,
+or be stored in a shape that was never checked.
+
+Load the ledger from the repository with `retrieve()`, which also works for one that doesn't exist yet. If you use
+`Ledger::open($id, $types)` instead, pass the registry there too. The repository refuses to save a ledger that was
+opened with another one.
+
+Build the registry completely before you pass it on. `registerPackage()` and `registerApplication()` don't add to
+one you already hold, not even to the one `TransactionTypeRegistry::global()` gave you. To use the global registry,
+leave the argument out everywhere, and keep `ConstructingPayloadSerializer`.
+
+Two ledgers with different registries need their own message repositories, and nothing may read a ledger's events
+through the other's registry.
 
 ## A transaction codec
 
@@ -241,6 +274,7 @@ classes of yours.
 | `Contracts\TransactionCodec` | storing those facts in a shape you own |
 | `Contracts\TransactionTypePackage` and `TransactionTypeRegistry::registerPackage()` | a library's types, codec and retired types |
 | `TransactionTypeRegistry::registerApplication()` | an application's `x_` types |
+| `Infra\LedgerPayloadSerializer` | a [registry for each ledger](#a-registry-for-each-ledger) |
 | `Contracts\Provenance` | recording what produced a fact, with your own type names or backed enum |
 | `LedgerEventNames::under()`, `LedgerIdentifierNames::under()`, `LedgerAggregateRootNames::under()` | stored names under your prefix |
 | `Contracts\LedgerAggregateRoot` | type hints where you post facts and entries, or close periods. Don't implement it: the checks are in `Infra\Ledger` |

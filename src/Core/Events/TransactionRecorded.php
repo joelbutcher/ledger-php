@@ -15,8 +15,8 @@ use JoelButcher\Ledger\Core\TransactionTypeRegistry;
  * `{prefix}.ledger.transaction_recorded`.
  *
  * The payload's `type` key carries the type's wire name and selects the codec
- * registered for it in {@see TransactionTypeRegistry::global()}. Every other key
- * belongs to that codec. A reader that needs more than the ledger's
+ * registered for it in {@see TransactionTypeRegistry::global()}, or in the registry
+ * your payload serializer was given. Every other key belongs to that codec. A reader that needs more than the ledger's
  * {@see Transaction} interface narrows {@see $transaction} with `instanceof`.
  */
 final class TransactionRecorded implements SerializablePayload

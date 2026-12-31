@@ -66,6 +66,10 @@ AggregateScenario::for(Ledger::class, LedgerId::fromString('books-1'))
 
 It needs PHPUnit, which the ledger only suggests.
 
+A ledger built by a scenario uses the global registry. To test one with [a registry of its
+own](extending.md#a-registry-for-each-ledger), post to `Ledger::open($id, $types)` and assert on what
+`releaseEvents()` returns.
+
 ## Codecs
 
 A codec's stored shape is permanent, so pin it with literal JSON:
@@ -77,6 +81,10 @@ self::assertSame(
     json_encode(new TransactionRecorded($memo)->toPayload(), JSON_THROW_ON_ERROR),
 );
 ```
+
+`toPayload()` uses the global registry. For a ledger with [a registry of its
+own](extending.md#a-registry-for-each-ledger), pin
+`new LedgerPayloadSerializer($types)->serializePayload(new TransactionRecorded($memo))` instead.
 
 The ledger refuses to record a fact its codec does not read back, but only when one is recorded, so prove
 the round trip in a test too: serialize a `TransactionRecorded` through EventSauce's

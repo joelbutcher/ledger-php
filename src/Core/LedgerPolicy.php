@@ -63,6 +63,7 @@ final class LedgerPolicy
      * @param ?string $postedFingerprint the {@see EntryFingerprint} of what the entry's source already posted,
      *                                   or null when it has posted nothing
      * @param bool $recordedHere whether that posting was recorded by this ledger object, rather than loaded
+     * @param TransactionTypeRegistry $types the registry the ledger's transactions are stored through
      *
      * @return Transaction the fact to record: the transaction as its codec reads it back, which is what every
      *                     check here was made on. The one passed in may still change before it is saved.
@@ -72,6 +73,7 @@ final class LedgerPolicy
         JournalEntry $entry,
         ?string $postedFingerprint,
         bool $recordedHere,
+        TransactionTypeRegistry $types,
     ): Transaction {
         LedgerPostingRules::assertPostsTransaction($transaction, $entry);
         self::assertSourceIsFree($entry, $postedFingerprint, $recordedHere);
@@ -79,7 +81,7 @@ final class LedgerPolicy
         // Before the codec is asked: it would refuse the same amount, and the message would blame the codec.
         LedgerPostingRules::assertAmountsReadBack($entry);
 
-        $fact = TransactionTypeRegistry::global()->assertRecordable($transaction);
+        $fact = $types->assertRecordable($transaction);
         LedgerPostingRules::assertPostsTransaction($fact, $entry);
         LedgerPostingRules::assertMovesMoney($fact);
 

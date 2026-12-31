@@ -80,7 +80,13 @@ final class LedgerPolicyTest extends TestCase
     public function aTransactionThatMatchesAndIsUnrecordedIsRecordedAsACopy(): void
     {
         $transaction = $this->transaction();
-        $fact = LedgerPolicy::assertCanRecordTransaction($transaction, $this->matchingEntry(), null, false);
+        $fact = LedgerPolicy::assertCanRecordTransaction(
+            $transaction,
+            $this->matchingEntry(),
+            null,
+            false,
+            TransactionTypeRegistry::global(),
+        );
 
         self::assertNotSame($transaction, $fact);
         self::assertEquals($transaction, $fact);
@@ -108,6 +114,7 @@ final class LedgerPolicyTest extends TestCase
             $this->matchingEntry(),
             null,
             false,
+            TransactionTypeRegistry::global(),
         );
     }
 
@@ -119,7 +126,13 @@ final class LedgerPolicyTest extends TestCase
 
         $entry = $this->matchingEntry();
 
-        LedgerPolicy::assertCanRecordTransaction($this->transaction(), $entry, EntryFingerprint::of($entry), false);
+        LedgerPolicy::assertCanRecordTransaction(
+            $this->transaction(),
+            $entry,
+            EntryFingerprint::of($entry),
+            false,
+            TransactionTypeRegistry::global(),
+        );
     }
 
     /**
@@ -138,6 +151,7 @@ final class LedgerPolicyTest extends TestCase
             $this->matchingEntry(),
             null,
             false,
+            TransactionTypeRegistry::global(),
         );
     }
 
@@ -156,6 +170,7 @@ final class LedgerPolicyTest extends TestCase
             $this->matchingEntry(),
             null,
             false,
+            TransactionTypeRegistry::global(),
         );
     }
 
@@ -174,6 +189,7 @@ final class LedgerPolicyTest extends TestCase
             $this->matchingEntry(),
             null,
             false,
+            TransactionTypeRegistry::global(),
         );
     }
 
@@ -229,6 +245,7 @@ final class LedgerPolicyTest extends TestCase
             $this->matchingEntry(),
             'another fingerprint',
             false,
+            TransactionTypeRegistry::global(),
         );
     }
 
@@ -264,7 +281,13 @@ final class LedgerPolicyTest extends TestCase
 
         $this->expectException(LedgerNotReloaded::class);
 
-        LedgerPolicy::assertCanRecordTransaction($this->transaction(), $entry, EntryFingerprint::of($entry), true);
+        LedgerPolicy::assertCanRecordTransaction(
+            $this->transaction(),
+            $entry,
+            EntryFingerprint::of($entry),
+            true,
+            TransactionTypeRegistry::global(),
+        );
     }
 
     #[Test]
@@ -279,6 +302,7 @@ final class LedgerPolicyTest extends TestCase
             $this->entry(JournalSource::fromTransaction(TransactionId::fromString('txn-2'))),
             null,
             false,
+            TransactionTypeRegistry::global(),
         );
     }
 
@@ -294,7 +318,13 @@ final class LedgerPolicyTest extends TestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('The journal entry does not belong to the transaction being recorded.');
 
-        LedgerPolicy::assertCanRecordTransaction($this->transaction(), $entry, EntryFingerprint::of($entry), false);
+        LedgerPolicy::assertCanRecordTransaction(
+            $this->transaction(),
+            $entry,
+            EntryFingerprint::of($entry),
+            false,
+            TransactionTypeRegistry::global(),
+        );
     }
 
     /**
@@ -321,6 +351,7 @@ final class LedgerPolicyTest extends TestCase
             $this->matchingEntry(),
             null,
             false,
+            TransactionTypeRegistry::global(),
         );
     }
 
@@ -350,6 +381,7 @@ final class LedgerPolicyTest extends TestCase
             $this->fourDecimalEntry(JournalSource::fromTransaction(TransactionId::fromString('txn-1'))),
             null,
             false,
+            TransactionTypeRegistry::global(),
         );
     }
 

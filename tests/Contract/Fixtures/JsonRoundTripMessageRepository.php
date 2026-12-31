@@ -10,6 +10,8 @@ use EventSauce\EventSourcing\Message;
 use EventSauce\EventSourcing\MessageRepository;
 use EventSauce\EventSourcing\PaginationCursor;
 use EventSauce\EventSourcing\Serialization\ConstructingMessageSerializer;
+use EventSauce\EventSourcing\Serialization\ConstructingPayloadSerializer;
+use EventSauce\EventSourcing\Serialization\PayloadSerializer;
 use Generator;
 use JoelButcher\Ledger\Infra\LedgerClassNames;
 use Psl\Type;
@@ -27,8 +29,12 @@ final readonly class JsonRoundTripMessageRepository implements MessageRepository
     public function __construct(
         private MessageRepository $inner,
         ?ClassNameInflector $inflector = null,
+        PayloadSerializer $payloads = new ConstructingPayloadSerializer(),
     ) {
-        $this->serializer = new ConstructingMessageSerializer($inflector ?? LedgerClassNames::inflector('acme'));
+        $this->serializer = new ConstructingMessageSerializer(
+            $inflector ?? LedgerClassNames::inflector('acme'),
+            $payloads,
+        );
     }
 
     public function persist(Message ...$messages): void
