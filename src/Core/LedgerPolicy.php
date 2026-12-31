@@ -8,6 +8,9 @@ use Brick\DateTime\Instant;
 use JoelButcher\Ledger\Contracts\AccountingPeriod;
 use JoelButcher\Ledger\Contracts\AccountReference;
 use JoelButcher\Ledger\Contracts\AccountType;
+use JoelButcher\Ledger\Contracts\EntryAlreadyReversed;
+use JoelButcher\Ledger\Contracts\EntryNotPosted;
+use JoelButcher\Ledger\Contracts\EntryPartlyCorrected;
 use JoelButcher\Ledger\Contracts\JournalEntry;
 use JoelButcher\Ledger\Contracts\JournalSource;
 use JoelButcher\Ledger\Contracts\LedgerNotReloaded;
@@ -98,6 +101,51 @@ final class LedgerPolicy
         LedgerPostingRules::assertAmountsReadBack($entry);
     }
 
+    /**
+     * Run this after {@see assertCanRecordEntry()} has found the reversal's own source
+     * free, so a redelivered reversal is reported as a repeat and not as a second one.
+     *
+     * @param ?string $postedFingerprint the {@see EntryFingerprint} of what the original's source posted, or null
+     * @param Corrections $corrections what this ledger has posted to correct its entries
+     * @param array<string, true> $sourcesRecordedHere the keys of the sources this ledger object recorded
+     */
+    public static function assertCanReverse(
+        JournalEntry $original,
+        ?string $postedFingerprint,
+        Corrections $corrections,
+        array $sourcesRecordedHere,
+    ): void {
+        if ($postedFingerprint === null) {
+            throw new EntryNotPosted($original->source);
+        }
+
+        self::assertRecordedElsewhere($original->source, $sourcesRecordedHere);
+
+        if ($postedFingerprint !== EntryFingerprint::of($original)) {
+            throw new LogicException(
+                "The entry to reverse is not the one that {$original->source->type->value}:"
+                . "{$original->source->reference} posted: it moves other money, or reverses another entry. "
+                . 'Pass the entry as it was posted.',
+            );
+        }
+
+        $reversedBy = $corrections->fullReversalOf($original->source);
+
+        if ($reversedBy !== null) {
+            self::assertRecordedElsewhere($reversedBy, $sourcesRecordedHere);
+
+            throw new EntryAlreadyReversed($original->source, $reversedBy);
+        }
+
+        $correctedBy = $corrections->correctionOf($original->source);
+
+        if ($correctedBy !== null) {
+            self::assertRecordedElsewhere($correctedBy, $sourcesRecordedHere);
+
+            throw new EntryPartlyCorrected($original->source, $correctedBy);
+        }
+    }
+
     public static function assertCanClosePeriod(AccountingPeriod $period, ?Instant $closedThrough): void
     {
         LedgerPostingRules::assertCloseMovesForward($period, $closedThrough);
@@ -151,6 +199,16 @@ final class LedgerPolicy
             throw new LogicException(
                 "Account {$code} is already open as {$existing->value} and cannot be reclassified as {$incoming->value}.",
             );
+        }
+    }
+
+    /**
+     * @param array<string, true> $sourcesRecordedHere see {@see self::assertCanReverse()}
+     */
+    private static function assertRecordedElsewhere(JournalSource $source, array $sourcesRecordedHere): void
+    {
+        if ($sourcesRecordedHere[SourceKey::of($source)] ?? false) {
+            throw new LedgerNotReloaded($source);
         }
     }
 

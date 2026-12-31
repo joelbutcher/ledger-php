@@ -129,10 +129,13 @@ final class LedgerContext implements Context
     {
         $original = $this->lastEntry ?? throw new RuntimeException('No entry has been posted to reverse.');
 
-        $this->post($original->reversedAs(
-            JournalSource::fromEvent("{$original->source->reference}:reversed"),
-            $original->occurredAt,
-        ));
+        $this->reverse($original, "{$original->source->reference}:reversed");
+    }
+
+    #[When('sale :sale for :amount GBP is reversed as :reference')]
+    public function aSaleIsReversedAs(string $sale, string $amount, string $reference): void
+    {
+        $this->reverse($this->sale($sale, $amount, self::at(self::DEFAULT_TIME)), $reference);
     }
 
     #[When('the books for :label are closed at the start of :date')]
@@ -232,6 +235,16 @@ final class LedgerContext implements Context
                 "Expected {$recorded} transactions and {$posted} entries, the stream holds {$transactions} and {$entries}.",
             );
         }
+    }
+
+    private function reverse(JournalEntry $original, string $reference): void
+    {
+        $source = JournalSource::fromEvent(self::nonEmpty($reference));
+
+        $this->command(
+            static fn(Ledger $ledger): Result => $ledger->reverse($original, $source, $original->occurredAt),
+            $original->reversedAs($source, $original->occurredAt),
+        );
     }
 
     private function post(JournalEntry $entry): void

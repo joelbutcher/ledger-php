@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace JoelButcher\Ledger\Contracts;
 
+use Brick\DateTime\Instant;
 use EventSauce\EventSourcing\AggregateRoot;
 use Superscript\Monads\Result\Result;
 
@@ -61,6 +62,31 @@ interface LedgerAggregateRoot extends AggregateRoot
      */
     #[\NoDiscard('an Err means nothing was recorded')]
     public function recordEntry(JournalSource $source, JournalEntry $entry): Result;
+
+    /**
+     * Undo an entry in full: post its lines the other way round, under a source of
+     * the reversal's own. While one reversal stands, no other is accepted, whatever its
+     * source. Once that one is itself reversed, the entry can be reversed again.
+     *
+     * Throws `LogicException` when `$original` moves other money than this ledger posted
+     * for its source or lacks the `reverses` it was posted with, or when `$source` is the original's own or a transaction's.
+     *
+     * @param JournalEntry $original the entry as it was posted; its date is not compared
+     * @param JournalSource $source what the reversal posts, such as a cancellation
+     *
+     * @throws SourceAlreadyPosted when this reversal is already posted, as it is when a message is redelivered
+     * @throws SourcePostedDifferently when `$source` already posted something else
+     * @throws EntryNotPosted when this ledger has not posted the original
+     * @throws EntryAlreadyReversed when another posting already undoes the original
+     * @throws EntryPartlyCorrected when another posting corrects the original without undoing it
+     * @throws LedgerNotReloaded when this same object recorded the original, the reversal or an earlier
+     *                           correction, so it may not be saved
+     *
+     * @return Result<JournalSource, ClosedAccountingPeriod> `Ok` with `$source`, or `Err` when `$occurredAt` is
+     *         in a closed period, as for {@see recordTransaction()}
+     */
+    #[\NoDiscard('an Err means nothing was recorded')]
+    public function reverse(JournalEntry $original, JournalSource $source, Instant $occurredAt): Result;
 
     /**
      * Sign the books off for a period. From then on the ledger refuses anything

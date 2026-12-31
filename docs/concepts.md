@@ -42,8 +42,8 @@ Every entry has a **source**, which says what it posts, and each source can be p
   money, such as a sale being agreed. The reference is yours; make it stable, so a redelivered message
   produces the same source and is refused rather than posted twice.
 
-Entries are never edited. A mistake is put right with `reversedAs()`, which posts every line on the
-other side under a new source and stores which entry it reverses.
+Entries are never edited. A mistake is put right with `reverse()`, which posts every line on the
+other side under a new source and stores which entry it reverses. Only one reversal of an entry can stand.
 
 ## Transactions
 

@@ -6,8 +6,10 @@ namespace JoelButcher\Ledger\Core;
 
 use JoelButcher\Ledger\Contracts\JournalEntry;
 use JoelButcher\Ledger\Contracts\JournalLine;
+use JoelButcher\Ledger\Contracts\JournalSource;
 use Psl\Hash;
 use Psl\Json;
+use Psl\Str\Byte;
 use Psl\Vec;
 
 /**
@@ -27,12 +29,38 @@ final class EntryFingerprint
 {
     public static function of(JournalEntry $entry): string
     {
-        $lines = Vec\sort(Vec\map(
+        $lines = self::ofLines($entry);
+
+        return $entry->reverses === null
+            ? $lines
+            : $lines . self::hash(Json\encode(LedgerPayload::journalSource($entry->reverses)));
+    }
+
+    /**
+     * Whether an entry moves exactly the money that the fingerprinted one did, the other
+     * way round. Only the lines count: the original may be a reversal itself.
+     */
+    public static function undoes(JournalEntry $reversal, string $original): bool
+    {
+        // The source is only a name for the mirror image, and must differ from the reversal's own.
+        $mirror = $reversal->reversedAs(
+            JournalSource::fromEvent("{$reversal->source->reference}:mirror"),
+            $reversal->occurredAt,
+        );
+
+        return Byte\starts_with($original, self::ofLines($mirror));
+    }
+
+    private static function ofLines(JournalEntry $entry): string
+    {
+        return self::hash(Json\encode(Vec\sort(Vec\map(
             $entry->lines,
             static fn(JournalLine $line): string => Json\encode(LedgerPayload::journalLine($line)),
-        ));
-        $reverses = $entry->reverses === null ? null : LedgerPayload::journalSource($entry->reverses);
+        ))));
+    }
 
-        return Hash\hash(Json\encode([$lines, $reverses]), Hash\Algorithm::Xxh128);
+    private static function hash(string $text): string
+    {
+        return Hash\hash($text, Hash\Algorithm::Xxh128);
     }
 }

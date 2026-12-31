@@ -60,6 +60,23 @@ Feature: Double-entry ledger
     And the entry names "sale-1" as the entry it reverses
     And the ledger now holds 0 transactions and 2 journal entries
 
+  Scenario: A reversed entry cannot be reversed again
+    A sale can be both refunded and cancelled. Each is a reason to reverse it,
+    but reversing it twice would leave the books owing the customer money.
+
+    Given an empty ledger
+    When a sale "sale-3" is posted for "120.00" GBP
+    And sale "sale-3" for "120.00" GBP is reversed as "refund-1"
+    And sale "sale-3" for "120.00" GBP is reversed as "cancellation-1"
+    Then the ledger refuses the entry with "The entry for source event:sale-3 is already reversed by event:refund-1."
+    And the ledger now holds 0 transactions and 2 journal entries
+
+  Scenario: An entry the ledger never posted cannot be reversed
+    Given an empty ledger
+    When sale "sale-4" for "120.00" GBP is reversed as "refund-2"
+    Then the ledger refuses the entry with "Source event:sale-4 has posted nothing in this ledger, so there is no entry to reverse."
+    And the ledger now holds 0 transactions and 0 journal entries
+
   Scenario: A reversal dated in a closed period is refused
     Reversing is how a wrong entry is put right, but the reversal has its own
     date. If that date falls in a period whose books are closed, the ledger

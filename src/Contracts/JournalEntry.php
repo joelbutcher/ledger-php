@@ -17,8 +17,8 @@ use Psl\Collection\VectorInterface;
  * {@see JournalSource} it was posted for.
  *
  * Build one with {@see self::of()}, which refuses an entry that does not balance
- * per currency. Entries are never amended; correct one by recording
- * {@see self::reversedAs()} under a new source.
+ * per currency. Entries are never amended; undo one with
+ * {@see LedgerAggregateRoot::reverse()}.
  */
 final readonly class JournalEntry
 {
@@ -114,9 +114,11 @@ final readonly class JournalEntry
      * that is the whole point of keeping one.
      *
      * The reversal carries this entry's source as {@see $reverses}, and the link is
-     * stored, so the stream itself says which entry a correction undoes. The ledger
-     * records the link and does not check it: whether that entry was posted, or has
-     * been reversed before, is for the caller to know.
+     * stored, so the stream itself says which entry a correction undoes.
+     *
+     * {@see LedgerAggregateRoot::reverse()} calls this, and checks that the entry was
+     * posted and is not already reversed. Record the result yourself, and the ledger
+     * stores the link without checking it.
      *
      * The reversal balances by construction — flipping every side preserves the
      * per-currency totals — but is still built through {@see of()}, so the

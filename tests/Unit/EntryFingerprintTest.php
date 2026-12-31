@@ -44,6 +44,10 @@ final class EntryFingerprintTest extends TestCase
 
         self::assertSame(32, Byte\length(EntryFingerprint::of(self::entry([$debit, $credit]))));
         self::assertSame(32, Byte\length(EntryFingerprint::of(self::entry([$debit, $credit, $debit, $credit]))));
+        self::assertSame(
+            64,
+            Byte\length(EntryFingerprint::of(self::entry([$debit, $credit], JournalSource::fromEvent('sale:0')))),
+        );
     }
 
     /**
@@ -92,6 +96,20 @@ final class EntryFingerprintTest extends TestCase
         ];
         yield 'the same lines twice' => [[$debit, $credit, $debit, $credit], null];
         yield 'a reversal of another entry' => [[$debit, $credit], JournalSource::fromEvent('sale:0')];
+    }
+
+    /** The original's own link is kept apart from its lines, so a reversal can be compared with a reversal. */
+    #[Test]
+    public function onlyTheMirrorImageUndoesAnEntry(): void
+    {
+        [$debit, $credit] = self::lines();
+        $sale = self::entry([$debit, $credit]);
+        $refund = $sale->reversedAs(JournalSource::fromEvent('refund:1'), Instant::of(Books::AT));
+        $again = $refund->reversedAs(JournalSource::fromEvent('refund:1:undone'), Instant::of(Books::AT));
+
+        self::assertTrue(EntryFingerprint::undoes($refund, EntryFingerprint::of($sale)));
+        self::assertTrue(EntryFingerprint::undoes($again, EntryFingerprint::of($refund)));
+        self::assertFalse(EntryFingerprint::undoes($again, EntryFingerprint::of($sale)));
     }
 
     /**
