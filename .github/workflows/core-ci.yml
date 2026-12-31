@@ -64,6 +64,21 @@ jobs:
             exit 1
           fi
 
+      # The dev tools use Symfony components, so this looks only at what an application installs. Two are allowed by
+      # name, because neither is a framework or needs one:
+      # - symfony/deprecation-contracts is one small function, which brick/money 0.11 needs. Dropping 0.11 would shut
+      #   out Laravel 12 applications.
+      # - symfony/polyfill-mbstring stands in for PHP's mbstring extension, which the PHP Standard Library needs.
+      #   Composer lists it here only because the dev tools installed it.
+      - name: Prove the ledger brings no Symfony package with it
+        run: |
+          composer show --no-dev --name-only | tee installed.txt
+          grep -q '^brick/money *$' installed.txt
+          if grep -E '^symfony/' installed.txt | grep -vE '^symfony/(deprecation-contracts|polyfill-mbstring) *$'; then
+            echo 'The ledger brings a Symfony package with it. It must not depend on a framework or its components.'
+            exit 1
+          fi
+
       - name: Static analysis (src, examples, tests)
         run: >-
           XDEBUG_MODE=off vendor/bin/phpstan analyse
