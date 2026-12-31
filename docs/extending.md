@@ -43,8 +43,35 @@ use JoelButcher\Ledger\Core\TransactionTypeRegistry;
 TransactionTypeRegistry::registerApplication(new PostedTransactionCodec(), new DepositHeld());
 ```
 
+A backed enum can list several types at once, because each case is a type of its own:
+
+```php
+enum LeasePayment: string implements TransactionType
+{
+    case Charge = 'x_lease_charge';
+    case Refund = 'x_lease_refund';
+
+    public function wireName(): string
+    {
+        return $this->value;
+    }
+
+    public function direction(): Direction
+    {
+        return match ($this) {
+            self::Charge => Direction::Forward,
+            self::Refund => Direction::Reverse,
+        };
+    }
+}
+
+TransactionTypeRegistry::registerApplication(new PostedTransactionCodec(), ...LeasePayment::cases());
+```
+
+Renaming a case is safe, but changing its value is not: the value is what is stored.
+
 Every name is lower_snake_case (`/^[a-z]+(_[a-z]+)*\z/`). A name that is malformed, already claimed by
-another class, or retired is refused with an `InvalidArgumentException` at registration, so a mistake
+another type, or retired is refused with an `InvalidArgumentException` at registration, so a mistake
 shows up at boot rather than in a stream. So is a type registered again with a different codec class.
 
 ## Registering a transaction-type package
@@ -85,8 +112,8 @@ TransactionTypeRegistry::registerPackage(new RentPackage());
 
 The rules every registrant shares:
 
-- **A name means one thing.** Registering a name for a second class, or a class under a second name,
-  is refused. Registering the same class under the same name again, in a later call, is a no-op, so a
+- **A name means one thing.** Registering a name for a second type, or a type under a second name,
+  is refused. Registering the same type under the same name again, in a later call, is a no-op, so a
   boot that runs twice is harmless. Listing a type twice in one call is refused: that is a mistake in
   the list.
 - **Package names never start with `x_`.** That prefix is for applications, and a package may not

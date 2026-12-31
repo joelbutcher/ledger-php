@@ -15,7 +15,8 @@ namespace JoelButcher\Ledger\Contracts;
  * under wire names starting with `x_`. A package that needs more from its types
  * (which accounts they post to, say) extends this interface.
  *
- * A type is stateless: two instances of one class are the same type.
+ * A type is stateless: two instances of one class are the same type. The cases of an
+ * enum are different types, so a backed enum can list them all.
  */
 interface TransactionType
 {
