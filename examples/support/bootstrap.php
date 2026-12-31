@@ -19,6 +19,7 @@ namespace JoelButcher\Ledger\Examples\Support;
 use EventSauce\EventSourcing\Header;
 use EventSauce\EventSourcing\InMemoryMessageRepository;
 use EventSauce\EventSourcing\Serialization\ConstructingMessageSerializer;
+use EventSauce\EventSourcing\Serialization\ConstructingPayloadSerializer;
 use JoelButcher\Ledger\Contracts\JournalEntry;
 use JoelButcher\Ledger\Contracts\LedgerId;
 use JoelButcher\Ledger\Contracts\LedgerRepository;
@@ -60,7 +61,10 @@ function in_memory_ledgers(): array
  */
 function stored_event_names(InMemoryMessageRepository $messages, LedgerId $id): array
 {
-    $serializer = new ConstructingMessageSerializer(LedgerClassNames::inflector(PREFIX));
+    $serializer = new ConstructingMessageSerializer(
+        LedgerClassNames::inflector(PREFIX),
+        new ConstructingPayloadSerializer(),
+    );
     $names = [];
 
     foreach ($messages->retrieveAll($id) as $message) {

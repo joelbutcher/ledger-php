@@ -34,7 +34,7 @@ use Psl\Str;
  *
  * ```php
  * $inflector = LedgerClassNames::inflector('acme');
- * $serializer = new ConstructingMessageSerializer($inflector);
+ * $serializer = new ConstructingMessageSerializer($inflector, new ConstructingPayloadSerializer());
  * $ledgers = new EventSourcedLedgerRepository($messageRepository, $inflector);
  * ```
  *

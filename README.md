@@ -75,6 +75,9 @@ $inflector = LedgerClassNames::inflector('acme');   // acme.ledger.journal_entry
 $ledgers = new EventSourcedLedgerRepository($messageRepository, $inflector);
 ```
 
+`$messageRepository` is your EventSauce message repository. Give its serializer the same inflector:
+`new ConstructingMessageSerializer($inflector, new ConstructingPayloadSerializer())`.
+
 ## Documentation
 
 - [Concepts](docs/concepts.md): accounts, journal entries, transactions, periods, and what the
