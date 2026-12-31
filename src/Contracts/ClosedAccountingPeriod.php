@@ -14,8 +14,9 @@ use JoelButcher\Ledger\Contracts\Shared\InstantText;
  * notification for a movement dated in a month that has since been signed off
  * is routine, and so is a statement file that lands after the close. Nothing is
  * broken when it happens — which is why it is a value a caller must handle,
- * returned in a `Result` from {@see LedgerAggregateRoot::recordTransaction()}
- * and {@see LedgerAggregateRoot::recordEntry()}, rather than an exception that
+ * returned in a `Result` from {@see LedgerAggregateRoot::recordTransaction()},
+ * {@see LedgerAggregateRoot::recordEntry()} and
+ * {@see LedgerAggregateRoot::reverse()}, rather than an exception that
  * makes the handling invisible at the call site.
  *
  * The caller must **re-date the fact into an open period**, conventionally the

@@ -250,7 +250,7 @@ final class LedgerPolicyTest extends TestCase
                 self::assertSame($source, $refusal->source);
                 self::assertSame(
                     'Source event:acme.sale.agreed:sale-1 was recorded on this ledger object, which cannot tell '
-                    . 'whether it was saved. Load the ledger again before posting it.',
+                    . 'whether it was saved. Load the ledger again first.',
                     $refusal->getMessage(),
                 );
             }

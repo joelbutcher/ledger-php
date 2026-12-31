@@ -10,7 +10,7 @@ These names are frozen. See [Stability](../stability.md).
 |---|---|---|
 | `{prefix}.ledger.account_opened` | `AccountOpened` | an entry first uses an account |
 | `{prefix}.ledger.transaction_recorded` | `TransactionRecorded` | `recordTransaction()` succeeds |
-| `{prefix}.ledger.journal_entry_posted` | `JournalEntryPosted` | `recordTransaction()` or `recordEntry()` succeeds |
+| `{prefix}.ledger.journal_entry_posted` | `JournalEntryPosted` | `recordTransaction()`, `recordEntry()` or `reverse()` succeeds |
 | `{prefix}.ledger.accounting_period_closed` | `AccountingPeriodClosed` | `closePeriod()` succeeds |
 
 Event classes live in `JoelButcher\Ledger\Core\Events`. `tests/Examples/EventNameCatalogueTest.php`

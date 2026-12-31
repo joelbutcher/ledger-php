@@ -306,22 +306,42 @@ $ledger->recordEntry($lateEntry->source, $lateEntry)->match(
 Entries are never amended. Post the mirror image instead:
 
 ```php
-$reversal = $wrongEntry->reversedAs(JournalSource::fromEvent('sale:inv-1:reversed'), $now);
-
-$ledger->recordEntry($reversal->source, $reversal)
+$ledger->reverse($wrongEntry, JournalSource::fromEvent('sale:inv-1:cancelled'), $now)
     ->expect('the books are open');     // in production, handle Err(ClosedAccountingPeriod)
 ```
 
-`reversedAs()` swaps every line's side and gives the reversal its own source (passing the original
-source throws). The reversal is dated like any other entry, so a closed period refuses it too, and the
-mistake then stays uncorrected until you post the reversal into an open one.
+`reverse()` swaps every line's side and posts the result under a source of its own. `$wrongEntry` is the entry
+as you posted it, with its `reverses` if it had one: build it again from your own records, or read it from a
+projection. The ledger refuses one that differs from what it posted.
 
-The reversal also stores the source of the entry it undoes, as `$reversal->reverses`, so an auditor can
-follow a correction back to its original. For a correction that is not a full mirror image, build the
-entry yourself and pass the original's source as the last argument of `JournalEntry::of()`. The ledger
-stores the link but does not check it: it will accept a second reversal of the same entry, or one of an
-entry it never posted. Deriving the reversal's source from the original's, as above, stops the first,
-because a source can be posted only once.
+Only one reversal of an entry can stand, so a refund and a cancellation of the same sale can't both undo it:
+
+| Refusal | Means | In a queue consumer |
+|---|---|---|
+| `SourceAlreadyPosted` | this same reversal is stored | acknowledge the message |
+| `EntryAlreadyReversed` | a reversal under another source is stored, named by `$reversedBy` | acknowledge it, if all you wanted was the entry undone |
+| `EntryPartlyCorrected` | something else corrects the entry, but it is **not** undone | have someone look: trying again won't help |
+| `EntryNotPosted` | the original isn't in this ledger | try again a few times, if messages can arrive out of order |
+
+The reversal is dated like any other entry, so a closed period refuses it too, and the mistake then stays
+uncorrected until you post the reversal into an open one. To undo a reversal, reverse the reversal. The original
+then stands again, and can be reversed again.
+
+The reversal stores the source of the entry it undoes, as `$entry->reverses`, so an auditor can follow a
+correction back to its original.
+
+### Correcting part of an entry
+
+Build the entry yourself, pass the original's source as the last argument of `JournalEntry::of()`, and post it
+with `recordEntry()`, or with `recordTransaction()` if money moved. Neither checks that link, because one entry
+may need several corrections, and a correction may be for an entry in an earlier year's ledger. So neither can
+tell when the corrections add up to too much, or when the entry is already reversed. Use `reverse()` to undo all
+of an entry.
+
+After a partial correction `reverse()` refuses the original, because undoing all of it would correct too much.
+Post what is left with `recordEntry()`, or reverse the correction first.
+
+`reverse()` sees only the ledger it is called on, and only corrections that name the original in `reverses`.
 
 ## How big a ledger can get
 
@@ -353,7 +373,7 @@ ledger.
 |---|---|---|
 | `{prefix}.ledger.account_opened` | `AccountOpened` | an entry first uses an account |
 | `{prefix}.ledger.transaction_recorded` | `TransactionRecorded` | `recordTransaction()` succeeds |
-| `{prefix}.ledger.journal_entry_posted` | `JournalEntryPosted` | `recordTransaction()` or `recordEntry()` succeeds |
+| `{prefix}.ledger.journal_entry_posted` | `JournalEntryPosted` | `recordTransaction()`, `recordEntry()` or `reverse()` succeeds |
 | `{prefix}.ledger.accounting_period_closed` | `AccountingPeriodClosed` | `closePeriod()` |
 
 Event classes live in `Core\Events`. The [stability page](stability.md#frozen-from-v010) has their
@@ -408,7 +428,11 @@ machines' clocks can disagree. Like the rest of the stream, keep the header for 
 | A provenance type that is not lower_snake_case | `InvalidArgumentException` |
 | An entry already posted for its source | `SourceAlreadyPosted` (a `LogicException`) |
 | An entry whose source already posted different money | `SourcePostedDifferently` (a `LogicException`) |
-| A source recorded twice on one ledger object, without loading it again | `LedgerNotReloaded` (a `LogicException`) |
+| A source recorded twice on one ledger object, or an entry recorded and reversed on one, without loading it again | `LedgerNotReloaded` (a `LogicException`) |
+| `reverse()` of an entry this ledger has not posted | `EntryNotPosted` (a `LogicException`) |
+| `reverse()` of an entry that another reversal already undoes | `EntryAlreadyReversed` (a `LogicException`) |
+| `reverse()` of an entry that is corrected but not undone | `EntryPartlyCorrected` (a `LogicException`) |
+| `reverse()` of an entry that differs from the one posted | `LogicException` |
 | An amount that would not read back from storage the same, such as a custom currency scale, or one in a Brick context other than the default | `LogicException`, or `UnsupportedTransactionType` for the transaction's own amount |
 | A transaction whose entry does not match it (other source, time, currency or amount) | `LogicException` |
 | A transaction of your own class whose `money()` is zero or negative | `LogicException` |

@@ -9,11 +9,13 @@ use EventSauce\EventSourcing\AggregateRootBehaviour;
 use JoelButcher\Ledger\Contracts\AccountingPeriod;
 use JoelButcher\Ledger\Contracts\AccountReference;
 use JoelButcher\Ledger\Contracts\AccountType;
+use JoelButcher\Ledger\Contracts\ClosedAccountingPeriod;
 use JoelButcher\Ledger\Contracts\JournalEntry;
 use JoelButcher\Ledger\Contracts\JournalSource;
 use JoelButcher\Ledger\Contracts\LedgerAggregateRoot;
 use JoelButcher\Ledger\Contracts\LedgerId;
 use JoelButcher\Ledger\Contracts\Transaction;
+use JoelButcher\Ledger\Core\Corrections;
 use JoelButcher\Ledger\Core\EntryFingerprint;
 use JoelButcher\Ledger\Core\Events\AccountingPeriodClosed;
 use JoelButcher\Ledger\Core\Events\AccountOpened;
@@ -22,6 +24,7 @@ use JoelButcher\Ledger\Core\Events\TransactionRecorded;
 use JoelButcher\Ledger\Core\LedgerEventNames;
 use JoelButcher\Ledger\Core\LedgerPolicy;
 use JoelButcher\Ledger\Core\LedgerPostingRules;
+use JoelButcher\Ledger\Core\SourceKey;
 use LogicException;
 use Superscript\Monads\Result\Result;
 
@@ -52,6 +55,9 @@ final class Ledger implements LedgerAggregateRoot
      */
     private array $sourcesRecordedHere = [];
 
+    /** Null until a posting corrects another. */
+    private ?Corrections $corrections = null;
+
     /** @var array<string, AccountType> account code => classification */
     private array $openedAccounts = [];
 
@@ -66,7 +72,7 @@ final class Ledger implements LedgerAggregateRoot
     #[\NoDiscard('an Err means nothing was recorded')]
     public function recordTransaction(Transaction $transaction, JournalEntry $entry): Result
     {
-        $key = $this->sourceKey($entry->source);
+        $key = SourceKey::of($entry->source);
         $fact = LedgerPolicy::assertCanRecordTransaction(
             $transaction,
             $entry,
@@ -93,7 +99,7 @@ final class Ledger implements LedgerAggregateRoot
     #[\NoDiscard('an Err means nothing was recorded')]
     public function recordEntry(JournalSource $source, JournalEntry $entry): Result
     {
-        $key = $this->sourceKey($source);
+        $key = SourceKey::of($source);
         LedgerPolicy::assertCanRecordEntry(
             $source,
             $entry,
@@ -101,6 +107,45 @@ final class Ledger implements LedgerAggregateRoot
             $this->sourcesRecordedHere[$key] ?? false,
         );
 
+        return $this->postEntry($entry);
+    }
+
+    #[\NoDiscard('an Err means nothing was recorded')]
+    public function reverse(JournalEntry $original, JournalSource $source, Instant $occurredAt): Result
+    {
+        $reversal = $original->reversedAs($source, $occurredAt);
+        $key = SourceKey::of($source);
+        LedgerPolicy::assertCanRecordEntry(
+            $source,
+            $reversal,
+            $this->postedSources[$key] ?? null,
+            $this->sourcesRecordedHere[$key] ?? false,
+        );
+
+        LedgerPolicy::assertCanReverse(
+            $original,
+            $this->postedSources[SourceKey::of($original->source)] ?? null,
+            $this->corrections ?? new Corrections(),
+            $this->sourcesRecordedHere,
+        );
+
+        return $this->postEntry($reversal);
+    }
+
+    public function closePeriod(AccountingPeriod $period): void
+    {
+        LedgerPolicy::assertCanClosePeriod($period, $this->closedThrough);
+
+        $this->record(new AccountingPeriodClosed($period));
+    }
+
+    /**
+     * Posts an event-backed entry that the policy has allowed, unless its period is closed.
+     *
+     * @return Result<JournalSource, ClosedAccountingPeriod>
+     */
+    private function postEntry(JournalEntry $entry): Result
+    {
         $accounts = LedgerPolicy::accountsToOpen($entry, $this->openedAccounts);
         $refusal = LedgerPostingRules::periodRefusal($entry->occurredAt, $this->closedThrough);
 
@@ -111,16 +156,9 @@ final class Ledger implements LedgerAggregateRoot
         $this->openAccounts($accounts);
 
         $this->record(new JournalEntryPosted($entry));
-        $this->sourcesRecordedHere[$key] = true;
+        $this->sourcesRecordedHere[SourceKey::of($entry->source)] = true;
 
-        return Ok($source);
-    }
-
-    public function closePeriod(AccountingPeriod $period): void
-    {
-        LedgerPolicy::assertCanClosePeriod($period, $this->closedThrough);
-
-        $this->record(new AccountingPeriodClosed($period));
+        return Ok($entry->source);
     }
 
     /**
@@ -149,11 +187,6 @@ final class Ledger implements LedgerAggregateRoot
         $this->recordThat($event);
     }
 
-    private function sourceKey(JournalSource $source): string
-    {
-        return "{$source->type->value}:{$source->reference}";
-    }
-
     protected function applyAccountOpened(AccountOpened $event): void
     {
         $code = $event->account->code;
@@ -179,6 +212,15 @@ final class Ledger implements LedgerAggregateRoot
 
     protected function applyJournalEntryPosted(JournalEntryPosted $event): void
     {
-        $this->postedSources[$this->sourceKey($event->entry->source)] = EntryFingerprint::of($event->entry);
+        $this->postedSources[SourceKey::of($event->entry->source)] = EntryFingerprint::of($event->entry);
+
+        $original = $event->entry->reverses;
+
+        if ($original === null) {
+            return;
+        }
+
+        $this->corrections ??= new Corrections();
+        $this->corrections->add($original, $this->postedSources[SourceKey::of($original)] ?? null, $event->entry);
     }
 }
