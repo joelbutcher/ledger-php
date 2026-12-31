@@ -48,6 +48,7 @@ With `eventsauce/message-repository-for-doctrine`:
 
 ```php
 use EventSauce\EventSourcing\Serialization\ConstructingMessageSerializer;
+use EventSauce\EventSourcing\Serialization\ConstructingPayloadSerializer;
 use EventSauce\IdEncoding\StringIdEncoder;
 use EventSauce\MessageRepository\DoctrineMessageRepository\DoctrineMessageRepository;
 use JoelButcher\Ledger\Infra\LedgerClassNames;
@@ -55,12 +56,16 @@ use JoelButcher\Ledger\Infra\LedgerClassNames;
 $messageRepository = new DoctrineMessageRepository(
     $connection,
     'ledger_events',
-    new ConstructingMessageSerializer(LedgerClassNames::inflector('acme')),
+    new ConstructingMessageSerializer(LedgerClassNames::inflector('acme'), new ConstructingPayloadSerializer()),
     JSON_THROW_ON_ERROR,
     null,
     new StringIdEncoder(),                    // the default encoder accepts only UUIDs
 );
 ```
+
+Pass the payload serializer, as above. If you leave it out, EventSauce chooses one from the environment
+variable `EVENTSAUCE_DEFAULT_SERIALIZER`. With `object-mapper`, a posting can't be saved, and the ledger's other
+events are stored in a different shape.
 
 What the ledger needs from you is a **prefix** for its stored names, chosen once and never changed:
 
@@ -353,6 +358,44 @@ ledger.
 
 Event classes live in `Core\Events`. The [stability page](stability.md#frozen-from-v010) has their
 stored shapes.
+
+### When it happened and when it was recorded
+
+Every posting has two dates, and an auditor will ask for both:
+
+| Date | Where | Set by |
+|---|---|---|
+| When it takes effect | `occurred_at` in the payload, `$event->entry->occurredAt` | you |
+| When it was recorded | the header `__time_of_recording`, `$message->timeOfRecording()` | EventSauce, as it saves |
+
+They differ whenever something is posted late or backdated. Accounting periods look only at the first, so an entry
+dated in the past is accepted as long as its period is still open. To list what was backdated, compare the two in
+a projection:
+
+```php
+use EventSauce\EventSourcing\Message;
+use EventSauce\EventSourcing\MessageConsumer;
+use JoelButcher\Ledger\Core\Events\JournalEntryPosted;
+
+final readonly class PostingDates implements MessageConsumer
+{
+    public function handle(Message $message): void
+    {
+        $event = $message->payload();
+
+        if ($event instanceof JournalEntryPosted) {
+            $this->store(                                         // yours
+                $event->entry->source->reference,
+                effective: $event->entry->occurredAt,             // Brick\DateTime\Instant
+                recorded: $message->timeOfRecording(),            // DateTimeImmutable
+            );
+        }
+    }
+}
+```
+
+The recording time is the clock of the machine that saved it. Sort by stream version, not by this time: two
+machines' clocks can disagree. Like the rest of the stream, keep the header for as long as you keep the books.
 
 ## What it refuses
 
