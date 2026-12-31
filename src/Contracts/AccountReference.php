@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace JoelButcher\Ledger\Contracts;
 
-use InvalidArgumentException;
+use Psl;
 use Psl\Str;
 
 /**
@@ -24,13 +24,8 @@ final readonly class AccountReference
         public AccountType $type,
         string $code,
     ) {
-        if ($code === '') {
-            throw new InvalidArgumentException('An account code cannot be empty.');
-        }
-
-        if (!Str\is_utf8($code)) {
-            throw new InvalidArgumentException('An account code must be valid UTF-8, or it could not be stored.');
-        }
+        Psl\invariant($code !== '', 'An account code cannot be empty.');
+        Psl\invariant(Str\is_utf8($code), 'An account code must be valid UTF-8, or it could not be stored.');
 
         $this->code = $code;
     }

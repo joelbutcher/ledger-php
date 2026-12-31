@@ -15,7 +15,6 @@ use EventSauce\EventSourcing\MessageConsumer;
 use EventSauce\EventSourcing\MessageDecorator;
 use EventSauce\EventSourcing\SynchronousMessageDispatcher;
 use EventSauce\EventSourcing\UnableToInflectClassName;
-use InvalidArgumentException;
 use JoelButcher\Ledger\Contracts\LedgerId;
 use JoelButcher\Ledger\Core\Events\AccountOpened;
 use JoelButcher\Ledger\Core\Events\JournalEntryPosted;
@@ -28,6 +27,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psl\Exception\InvariantViolationException;
 
 /**
  * EventSauce names a class after itself wherever it is given no inflector. What is
@@ -140,7 +140,7 @@ final class ForgottenInflectorTest extends TestCase
 
         yield 'names made from classes' => [
             new DotSeparatedSnakeCaseInflector(),
-            InvalidArgumentException::class,
+            InvariantViolationException::class,
             'The inflector names '
                 . Ledger::class
                 . ' "joel_butcher.ledger.infra.ledger", which is not its ledger name. Use '
@@ -161,13 +161,13 @@ final class ForgottenInflectorTest extends TestCase
                 ...$names,
                 JournalEntryPosted::class => 'other.ledger.journal_entry_posted',
             ]),
-            InvalidArgumentException::class,
+            InvariantViolationException::class,
             'names ' . JournalEntryPosted::class . ' "other.ledger.journal_entry_posted"',
         ];
 
         yield 'a ledger name that another class takes over' => [
             new ExplicitlyMappedClassNameInflector([...$names, self::class => 'acme.ledger.journal_entry_posted']),
-            InvalidArgumentException::class,
+            InvariantViolationException::class,
             'reads "acme.ledger.journal_entry_posted" back as ' . self::class,
         ];
     }

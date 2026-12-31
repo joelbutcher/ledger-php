@@ -26,11 +26,11 @@ use JoelButcher\Ledger\Core\LedgerPolicy;
 use JoelButcher\Ledger\Core\SourceKey;
 use JoelButcher\Ledger\Infra\Ledger;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Books;
-use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psl\Collection\Vector;
+use Psl\Exception\InvariantViolationException;
 
 #[CoversClass(Ledger::class)]
 #[CoversClass(LedgerPolicy::class)]
@@ -240,7 +240,7 @@ final class RepeatedReversalTest extends TestCase
     {
         $this->post(Books::sale('sale:1', '100.00'));
 
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'The entry to reverse is not the one that event:sale:1 posted: it moves other money, or reverses another '
             . 'entry. Pass the entry as it was posted.',

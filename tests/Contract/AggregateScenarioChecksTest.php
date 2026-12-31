@@ -21,12 +21,13 @@ use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psl\Exception\InvariantViolationException;
 
 /**
  * Applications test their own aggregates with {@see AggregateScenario}, so a check
  * it stopped making would let their tests pass wrongly. Most tests here therefore
  * prove that a scenario *fails*: a wrong expectation as a PHPUnit failure, and a
- * malformed scenario as a `LogicException`.
+ * malformed scenario as an `InvariantViolationException`.
  *
  * @see https://github.com/joelbutcher/ledger-php/issues/16
  */
@@ -49,7 +50,7 @@ final class AggregateScenarioChecksTest extends TestCase
             ->given(new AccountingPeriodClosed(self::january()))
             ->given(new AccountingPeriodClosed(self::february()))
             ->when(static fn(Ledger $ledger) => $ledger->closePeriod(self::january()))
-            ->thenFailsWith(LogicException::class, 'a close must move forward');
+            ->thenFailsWith(InvariantViolationException::class, 'a close must move forward');
     }
 
     #[Test]
@@ -101,7 +102,7 @@ final class AggregateScenarioChecksTest extends TestCase
     {
         $scenario = self::scenario()->given(new AccountingPeriodClosed(self::january()));
 
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'A creating command has no prior stream, so given() cannot precede whenCreating(). '
             . 'Use when() to run a command against a root rebuilt from prior events.',
@@ -198,7 +199,7 @@ final class AggregateScenarioChecksTest extends TestCase
     #[Test]
     public function thenNeedsAnInteraction(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(self::noInteraction('then()'));
 
         self::scenario()->then();
@@ -241,7 +242,7 @@ final class AggregateScenarioChecksTest extends TestCase
     #[Test]
     public function thenNothingHappenedNeedsAnInteraction(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(self::noInteraction('thenNothingHappened()'));
 
         self::scenario()->thenNothingHappened();
@@ -316,7 +317,7 @@ final class AggregateScenarioChecksTest extends TestCase
     {
         $scenario = self::scenario()->when(static fn() => throw new LogicException('Another guard.'));
 
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(self::emptyMessage());
 
         $scenario->thenFailsWith(LogicException::class, '');
@@ -325,7 +326,7 @@ final class AggregateScenarioChecksTest extends TestCase
     #[Test]
     public function thenFailsWithNeedsAnInteraction(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(self::noInteraction('thenFailsWith()'));
 
         self::scenario()->thenFailsWith(LogicException::class);
@@ -349,7 +350,7 @@ final class AggregateScenarioChecksTest extends TestCase
     #[Test]
     public function andStateNeedsAnInteraction(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('An interaction must run before its state can be asserted — call when() first.');
 
         self::scenario()->andState(self::neverCalled(...));
@@ -365,7 +366,7 @@ final class AggregateScenarioChecksTest extends TestCase
             ->when(static fn(Ledger $ledger) => $ledger->closePeriod(self::january()))
             ->whenCreating(static fn() => throw new LogicException('Cannot open.'));
 
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'The creating command refused, so it returned no root to assert state on. A static factory '
             . 'that throws never hands back its instance.',
@@ -393,7 +394,7 @@ final class AggregateScenarioChecksTest extends TestCase
     #[Test]
     public function andReleasedNeedsAnInteraction(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'An interaction must run before its released events can be asserted — call when() first.',
         );
@@ -406,7 +407,7 @@ final class AggregateScenarioChecksTest extends TestCase
     {
         $scenario = self::scenario()->whenCreating(static fn() => throw new LogicException('Cannot open.'));
 
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'The creating command refused, so its released events are unreachable — the instance died '
             . 'inside the factory. Assert the refusal with thenFailsWith() instead.',
@@ -445,7 +446,7 @@ final class AggregateScenarioChecksTest extends TestCase
     {
         $scenario = self::scenario()->when(static fn(Ledger $ledger) => $ledger->closePeriod(self::january()));
 
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'thenState() asserts the state given() rebuilds, before any interaction. '
             . 'Use andState() to assert the state an interaction left behind.',
@@ -464,14 +465,14 @@ final class AggregateScenarioChecksTest extends TestCase
                 new AccountOpened(new AccountReference(AccountType::Asset, 'cash')),
                 new AccountOpened(new AccountReference(AccountType::Income, 'cash')),
             )
-            ->thenReplayFailsWith(LogicException::class)
-            ->thenReplayFailsWith(LogicException::class, 'opened with conflicting types');
+            ->thenReplayFailsWith(InvariantViolationException::class)
+            ->thenReplayFailsWith(InvariantViolationException::class, 'opened with conflicting types');
 
         self::assertCheckFails('instance of class InvalidArgumentException', static fn() => $scenario->thenReplayFailsWith(
             InvalidArgumentException::class,
         ));
         self::assertCheckFails('contains "Another guard."', static fn() => $scenario->thenReplayFailsWith(
-            LogicException::class,
+            InvariantViolationException::class,
             'Another guard.',
         ));
     }
@@ -505,7 +506,7 @@ final class AggregateScenarioChecksTest extends TestCase
     #[Test]
     public function thenReplayFailsWithRejectsAnEmptyMessage(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(self::emptyMessage());
 
         self::scenario()->thenReplayFailsWith(LogicException::class, '');
@@ -516,7 +517,7 @@ final class AggregateScenarioChecksTest extends TestCase
     {
         $scenario = self::scenario()->when(static fn(Ledger $ledger) => $ledger->closePeriod(self::january()));
 
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'thenReplayFailsWith() asserts that given() cannot be replayed, so no interaction can have run. '
             . 'A stream that refuses replay never produces a root to run one against.',

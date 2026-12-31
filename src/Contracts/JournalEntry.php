@@ -9,8 +9,10 @@ use Brick\Math\BigDecimal;
 use Brick\Money\Context\CustomContext;
 use Brick\Money\Currency;
 use Brick\Money\Money;
+use Psl;
 use Psl\Collection\Vector;
 use Psl\Collection\VectorInterface;
+use Psl\Exception\InvariantViolationException;
 
 /**
  * A balanced double-entry posting: the lines it moves, when, and the
@@ -53,7 +55,7 @@ final readonly class JournalEntry
      * @param VectorInterface<JournalLine> $lines
      *
      * @throws UnbalancedJournalEntry when the lines do not balance to zero per currency
-     * @throws \LogicException when the entry claims to reverse its own source (programmer error)
+     * @throws InvariantViolationException when the entry claims to reverse its own source (programmer error)
      */
     public static function of(
         JournalSource $source,
@@ -61,9 +63,10 @@ final readonly class JournalEntry
         VectorInterface $lines,
         ?JournalSource $reverses = null,
     ): self {
-        if ($reverses !== null && $source->equals($reverses)) {
-            throw new \LogicException('A reversing entry must carry its own source, not the source it reverses.');
-        }
+        Psl\invariant(
+            $reverses === null || !$source->equals($reverses),
+            'A reversing entry must carry its own source, not the source it reverses.',
+        );
 
         $lines = new Vector($lines->toArray());
 
@@ -124,7 +127,7 @@ final readonly class JournalEntry
      * per-currency totals — but is still built through {@see of()}, so the
      * invariant is checked rather than assumed.
      *
-     * @throws \LogicException when handed the source it is reversing (programmer error)
+     * @throws InvariantViolationException when handed the source it is reversing (programmer error)
      */
     public function reversedAs(JournalSource $source, Instant $occurredAt): self
     {

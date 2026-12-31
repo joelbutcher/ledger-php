@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace JoelButcher\Ledger\Contracts;
 
 use BackedEnum;
-use InvalidArgumentException;
+use Psl;
+use Psl\Exception\InvariantViolationException;
 use Psl\Regex;
 use Psl\Str;
 
@@ -41,22 +42,18 @@ final readonly class Provenance
     public string $reference;
 
     /**
-     * @throws InvalidArgumentException when the type is not lower_snake_case (an enum is read by its
+     * @throws InvariantViolationException when the type is not lower_snake_case (an enum is read by its
      *     value), or the reference is empty or not valid UTF-8 (programmer error)
      */
     public function __construct(string|BackedEnum $type, string $reference)
     {
         $type = self::normalise($type);
 
-        if ($reference === '') {
-            throw new InvalidArgumentException('A provenance reference cannot be empty.');
-        }
-
-        if (!Str\is_utf8($reference)) {
-            throw new InvalidArgumentException(
-                'A provenance reference must be valid UTF-8, or it could not be stored.',
-            );
-        }
+        Psl\invariant($reference !== '', 'A provenance reference cannot be empty.');
+        Psl\invariant(
+            Str\is_utf8($reference),
+            'A provenance reference must be valid UTF-8, or it could not be stored.',
+        );
 
         $this->type = $type;
         $this->reference = $reference;
@@ -66,7 +63,7 @@ final readonly class Provenance
      * Whether this fact came from that kind of producer. Pass the same string or
      * enum you construct with.
      *
-     * @throws InvalidArgumentException when the type is not lower_snake_case (programmer error)
+     * @throws InvariantViolationException when the type is not lower_snake_case (programmer error)
      */
     public function is(string|BackedEnum $type): bool
     {
@@ -85,9 +82,11 @@ final readonly class Provenance
     {
         $value = $type instanceof BackedEnum ? (string) $type->value : $type;
 
-        if (!Regex\matches($value, self::TYPE_PATTERN)) {
-            throw new InvalidArgumentException("Provenance type \"{$value}\" must be a lower_snake_case name.");
-        }
+        Psl\invariant(
+            Regex\matches($value, self::TYPE_PATTERN),
+            'Provenance type "%s" must be a lower_snake_case name.',
+            $value,
+        );
 
         /** @var non-empty-string $value */
         return $value;

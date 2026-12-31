@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace JoelButcher\Ledger\Tests\Unit;
 
 use Brick\Money\Money;
-use InvalidArgumentException;
 use JoelButcher\Ledger\Contracts\AccountReference;
 use JoelButcher\Ledger\Contracts\AccountType;
 use JoelButcher\Ledger\Contracts\JournalLine;
@@ -13,6 +12,7 @@ use JoelButcher\Ledger\Contracts\JournalSide;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psl\Exception\InvariantViolationException;
 
 #[CoversClass(JournalLine::class)]
 #[CoversClass(JournalSide::class)]
@@ -44,7 +44,7 @@ final class JournalLineTest extends TestCase
     #[Test]
     public function itRejectsAZeroAmount(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
 
         JournalLine::debit(new AccountReference(AccountType::Asset, 'bank:acme'), Money::zero('GBP'));
     }
@@ -52,7 +52,7 @@ final class JournalLineTest extends TestCase
     #[Test]
     public function itRejectsANegativeAmount(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
 
         JournalLine::credit(new AccountReference(AccountType::Asset, 'bank:acme'), Money::of('-1.00', 'GBP'));
     }

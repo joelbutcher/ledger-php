@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace JoelButcher\Ledger\Core;
 
-use InvalidArgumentException;
+use Psl;
+use Psl\Exception\InvariantViolationException;
 use Psl\Str;
 
 /**
  * Builds a dimensioned account code (`{role}:{dimension}`), such as
  * `receivable:acme`, for a chart of accounts. An empty dimension throws
- * `InvalidArgumentException` rather than producing a malformed code like `cash:`.
+ * `InvariantViolationException` rather than producing a malformed code like `cash:`.
  *
  * So does a role that contains a colon. The first colon of a code ends its role, so
  * a dimension may hold more of them, but if a role could too, `receivable` with
@@ -26,19 +27,16 @@ final class AccountCode
      *
      * @return non-empty-string
      *
-     * @throws InvalidArgumentException when the role contains a colon or the dimension is empty (programmer error)
+     * @throws InvariantViolationException when the role contains a colon or the dimension is empty (programmer error)
      */
     public static function dimensioned(string $role, string $dimension): string
     {
-        if (Str\contains($role, ':')) {
-            throw new InvalidArgumentException(
-                "The account role \"{$role}\" cannot contain a colon: the first one in a code ends the role.",
-            );
-        }
-
-        if ($dimension === '') {
-            throw new InvalidArgumentException("The {$role} account dimension cannot be empty.");
-        }
+        Psl\invariant(
+            !Str\contains($role, ':'),
+            'The account role "%s" cannot contain a colon: the first one in a code ends the role.',
+            $role,
+        );
+        Psl\invariant($dimension !== '', 'The %s account dimension cannot be empty.', $role);
 
         return "{$role}:{$dimension}";
     }

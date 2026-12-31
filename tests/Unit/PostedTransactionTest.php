@@ -6,7 +6,6 @@ namespace JoelButcher\Ledger\Tests\Unit;
 
 use Brick\DateTime\Instant;
 use Brick\Money\Money;
-use InvalidArgumentException;
 use JoelButcher\Ledger\Contracts\PostedTransaction;
 use JoelButcher\Ledger\Contracts\Provenance;
 use JoelButcher\Ledger\Contracts\TransactionId;
@@ -15,6 +14,7 @@ use JoelButcher\Ledger\Tests\Contract\Fixtures\TransferReversal;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psl\Exception\InvariantViolationException;
 
 #[CoversClass(PostedTransaction::class)]
 final class PostedTransactionTest extends TestCase
@@ -49,7 +49,7 @@ final class PostedTransactionTest extends TestCase
     #[Test]
     public function itRejectsAZeroAmount(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('A transaction amount must be strictly positive.');
 
         $this->transaction('txn-1', '0.00');
@@ -58,7 +58,7 @@ final class PostedTransactionTest extends TestCase
     #[Test]
     public function itRejectsANegativeAmount(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
 
         $this->transaction('txn-1', '-0.01');
     }

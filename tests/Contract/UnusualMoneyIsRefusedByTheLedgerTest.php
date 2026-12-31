@@ -20,12 +20,12 @@ use JoelButcher\Ledger\Core\LedgerPostingRules;
 use JoelButcher\Ledger\Infra\Ledger;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Books;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Transfer;
-use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psl\Collection\Vector;
+use Psl\Exception\InvariantViolationException;
 
 /**
  * An amount rounded for cash, or held to extra decimal places, used to escape as an
@@ -98,7 +98,7 @@ final class UnusualMoneyIsRefusedByTheLedgerTest extends TestCase
 
         try {
             $posting();
-        } catch (LogicException $exception) {
+        } catch (InvariantViolationException $exception) {
             $refusal = $exception->getMessage();
         }
 

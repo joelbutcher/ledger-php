@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace JoelButcher\Ledger\Tests\Unit;
 
 use EventSauce\EventSourcing\ExplicitlyMappedClassNameInflector;
-use InvalidArgumentException;
 use JoelButcher\Ledger\Contracts\LedgerId;
 use JoelButcher\Ledger\Core\Events\AccountingPeriodClosed;
 use JoelButcher\Ledger\Core\Events\AccountOpened;
@@ -20,6 +19,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psl\Exception\InvariantViolationException;
 
 #[CoversClass(LedgerEventNames::class)]
 #[CoversClass(LedgerIdentifierNames::class)]
@@ -100,7 +100,7 @@ final class LedgerClassNamesTest extends TestCase
     #[DataProvider('malformedPrefixes')]
     public function eventNamesRefuseAMalformedPrefix(string $prefix): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             "Stored name prefix \"{$prefix}\" must be lowercase letters and underscores, starting with a letter.",
         );
@@ -112,7 +112,7 @@ final class LedgerClassNamesTest extends TestCase
     #[DataProvider('malformedPrefixes')]
     public function theIdNameRefusesAMalformedPrefix(string $prefix): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             "Stored name prefix \"{$prefix}\" must be lowercase letters and underscores, starting with a letter.",
         );
@@ -124,7 +124,7 @@ final class LedgerClassNamesTest extends TestCase
     #[DataProvider('malformedPrefixes')]
     public function theAggregateRootNameRefusesAMalformedPrefix(string $prefix): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             "Stored name prefix \"{$prefix}\" must be lowercase letters and underscores, starting with a letter.",
         );
@@ -163,7 +163,7 @@ final class LedgerClassNamesTest extends TestCase
     #[Test]
     public function aStoredNameCannotBeGivenToTwoClasses(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'The stored name "acme.ledger.account_opened" is given to both '
             . AccountOpened::class
@@ -178,7 +178,7 @@ final class LedgerClassNamesTest extends TestCase
     #[Test]
     public function twoClassesOfYourOwnCannotShareAName(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             '"acme.order_placed" is given to both ' . self::class . ' and ' . TestCase::class,
         );
@@ -192,7 +192,7 @@ final class LedgerClassNamesTest extends TestCase
     #[Test]
     public function aLedgerClassCannotBeRenamed(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(AccountOpened::class . ' already has a stored name, given by the ledger.');
 
         LedgerClassNames::inflector('acme', [AccountOpened::class => 'acme.account_opened']);

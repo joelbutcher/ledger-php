@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace JoelButcher\Ledger\Contracts;
 
-use InvalidArgumentException;
+use Psl;
 use Psl\Str;
 
 /**
@@ -24,15 +24,11 @@ final readonly class JournalSource
         public JournalSourceType $type,
         string $reference,
     ) {
-        if ($reference === '') {
-            throw new InvalidArgumentException('A journal source reference cannot be empty.');
-        }
-
-        if (!Str\is_utf8($reference)) {
-            throw new InvalidArgumentException(
-                'A journal source reference must be valid UTF-8, or it could not be stored.',
-            );
-        }
+        Psl\invariant($reference !== '', 'A journal source reference cannot be empty.');
+        Psl\invariant(
+            Str\is_utf8($reference),
+            'A journal source reference must be valid UTF-8, or it could not be stored.',
+        );
 
         $this->reference = $reference;
     }

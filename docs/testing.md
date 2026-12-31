@@ -55,7 +55,7 @@ use JoelButcher\Ledger\Testing\Scenario\AggregateScenario;
 AggregateScenario::for(Ledger::class, LedgerId::fromString('books-1'))
     ->given(new AccountingPeriodClosed($january))
     ->when(static fn(Ledger $ledger) => $ledger->closePeriod($january))
-    ->thenFailsWith(LogicException::class, 'a close must move forward');
+    ->thenFailsWith(InvariantViolationException::class, 'a close must move forward');
 ```
 
 - `given()` replays events through the aggregate's `apply*` methods, so history is never reported as

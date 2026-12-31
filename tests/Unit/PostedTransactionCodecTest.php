@@ -13,10 +13,10 @@ use JoelButcher\Ledger\Core\PostedTransactionCodec;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\MemoTransaction;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\MemoTransfer;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\TransferReversal;
-use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psl\Exception\InvariantViolationException;
 use Psl\Type\Exception\CoercionException;
 
 #[CoversClass(PostedTransactionCodec::class)]
@@ -49,7 +49,7 @@ final class PostedTransactionCodecTest extends TestCase
     #[Test]
     public function itRefusesToWriteAFactItDoesNotSupport(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('PostedTransactionCodec stores only PostedTransaction facts.');
 
         new PostedTransactionCodec()->encode($this->memo(), 'x_memo_transfer');

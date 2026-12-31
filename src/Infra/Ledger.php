@@ -31,7 +31,7 @@ use JoelButcher\Ledger\Core\LedgerPostingRules;
 use JoelButcher\Ledger\Core\LedgerSnapshotState;
 use JoelButcher\Ledger\Core\SourceKey;
 use JoelButcher\Ledger\Core\TransactionTypeRegistry;
-use LogicException;
+use Psl;
 use Superscript\Monads\Result\Result;
 
 use function Superscript\Monads\Result\Err;
@@ -240,12 +240,11 @@ final class Ledger implements LedgerAggregateRoot, AggregateRootWithSnapshotting
      */
     protected function createSnapshotState(): array
     {
-        if ($this->recordedHere) {
-            throw new LogicException(
-                'This ledger object recorded something, and cannot tell whether it was saved. Load the ledger again '
-                . 'before taking a snapshot.',
-            );
-        }
+        Psl\invariant(
+            !$this->recordedHere,
+            'This ledger object recorded something, and cannot tell whether it was saved. Load the ledger again '
+            . 'before taking a snapshot.',
+        );
 
         return new LedgerSnapshotState(
             $this->postedSources,
@@ -277,9 +276,11 @@ final class Ledger implements LedgerAggregateRoot, AggregateRootWithSnapshotting
         $code = $event->account->code;
         $existing = $this->openedAccounts[$code] ?? null;
 
-        if ($existing !== null && $existing !== $event->account->type) {
-            throw new LogicException("Ledger stream is corrupt: account {$code} was opened with conflicting types.");
-        }
+        Psl\invariant(
+            $existing === null || $existing === $event->account->type,
+            'Ledger stream is corrupt: account %s was opened with conflicting types.',
+            $code,
+        );
 
         $this->openedAccounts[$code] = $event->account->type;
     }

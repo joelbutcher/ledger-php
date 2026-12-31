@@ -40,12 +40,12 @@ use JoelButcher\Ledger\Tests\Contract\Fixtures\NamedType;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\RetiredTransfer;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Transfer;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\TransferReversal;
-use LogicException;
 use NoDiscard;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psl\Collection\Vector;
+use Psl\Exception\InvariantViolationException;
 use ReflectionMethod;
 
 #[CoversClass(Ledger::class)]
@@ -264,7 +264,7 @@ final class LedgerTest extends TestCase
 
         self::scenario()
             ->when(static fn(Ledger $ledger) => $ledger->recordTransaction($transaction, $flat))
-            ->thenFailsWith(LogicException::class, 'total does not match the transaction amount');
+            ->thenFailsWith(InvariantViolationException::class, 'total does not match the transaction amount');
     }
 
     #[Test]
@@ -367,7 +367,7 @@ final class LedgerTest extends TestCase
         self::scenario()
             ->given(...self::transferRecorded($transaction), ...[new AccountingPeriodClosed(self::january())])
             ->when(static fn(Ledger $ledger) => $ledger->recordTransaction($transaction, Books::posted($transaction)))
-            ->thenFailsWith(LogicException::class, 'has already been recorded');
+            ->thenFailsWith(SourceAlreadyPosted::class, 'has already been recorded');
     }
 
     #[Test]
@@ -411,7 +411,7 @@ final class LedgerTest extends TestCase
         self::scenario()
             ->given(new AccountingPeriodClosed(self::january()))
             ->when(static fn(LedgerAggregateRoot $ledger) => $ledger->closePeriod(self::january()))
-            ->thenFailsWith(LogicException::class, 'must move forward');
+            ->thenFailsWith(InvariantViolationException::class, 'must move forward');
     }
 
     #[Test]
@@ -437,7 +437,7 @@ final class LedgerTest extends TestCase
                 JournalSource::fromTransaction(TransactionId::fromString('txn-1')),
                 Books::posted($transaction),
             ))
-            ->thenFailsWith(LogicException::class, 'must be recorded through recordTransaction()');
+            ->thenFailsWith(InvariantViolationException::class, 'must be recorded through recordTransaction()');
     }
 
     /**
@@ -486,7 +486,7 @@ final class LedgerTest extends TestCase
 
         self::scenario()
             ->when(static fn(Ledger $ledger) => $ledger->recordTransaction(Books::transfer('txn-1'), $foreignEntry))
-            ->thenFailsWith(LogicException::class, 'does not belong to the transaction');
+            ->thenFailsWith(InvariantViolationException::class, 'does not belong to the transaction');
     }
 
     #[Test]
@@ -499,7 +499,7 @@ final class LedgerTest extends TestCase
 
         self::scenario()
             ->when(static fn(Ledger $ledger) => $ledger->recordTransaction($transaction, $wrongAmount))
-            ->thenFailsWith(LogicException::class, 'total does not match');
+            ->thenFailsWith(InvariantViolationException::class, 'total does not match');
     }
 
     #[Test]
@@ -511,7 +511,7 @@ final class LedgerTest extends TestCase
 
         self::scenario()
             ->when(static fn(Ledger $ledger) => $ledger->recordTransaction($transaction, $wrongCurrency))
-            ->thenFailsWith(LogicException::class, 'currency other than');
+            ->thenFailsWith(InvariantViolationException::class, 'currency other than');
     }
 
     #[Test]
@@ -523,7 +523,7 @@ final class LedgerTest extends TestCase
 
         self::scenario()
             ->when(static fn(Ledger $ledger) => $ledger->recordTransaction($transaction, $wrongTime))
-            ->thenFailsWith(LogicException::class, 'timestamp does not match');
+            ->thenFailsWith(InvariantViolationException::class, 'timestamp does not match');
     }
 
     #[Test]
@@ -539,7 +539,7 @@ final class LedgerTest extends TestCase
         self::scenario()
             ->given(...self::saleRecorded('acme.sale.agreed:sale-1'))
             ->when(static fn(Ledger $ledger) => $ledger->recordEntry($conflicting, $reclassifying))
-            ->thenFailsWith(LogicException::class, 'cannot be reclassified');
+            ->thenFailsWith(InvariantViolationException::class, 'cannot be reclassified');
     }
 
     /**
@@ -563,7 +563,7 @@ final class LedgerTest extends TestCase
         self::scenario()
             ->given(...self::saleRecorded('acme.sale.agreed:sale-1'))
             ->when(static fn(Ledger $ledger) => $ledger->recordEntry($conflicting, $freshThenReclassifying))
-            ->thenFailsWith(LogicException::class, 'cannot be reclassified');
+            ->thenFailsWith(InvariantViolationException::class, 'cannot be reclassified');
     }
 
     #[Test]
@@ -576,7 +576,7 @@ final class LedgerTest extends TestCase
             // applyJournalEntryPosted during replay, not carried in command-path state.
             ->given(...self::transferRecorded($transaction))
             ->when(static fn(Ledger $ledger) => $ledger->recordTransaction($transaction, Books::posted($transaction)))
-            ->thenFailsWith(LogicException::class, 'has already been recorded');
+            ->thenFailsWith(SourceAlreadyPosted::class, 'has already been recorded');
     }
 
     #[Test]
@@ -674,7 +674,7 @@ final class LedgerTest extends TestCase
 
         self::scenario()
             ->when(static fn(Ledger $ledger) => $ledger->recordEntry($source, $entry))
-            ->thenFailsWith(LogicException::class, 'would not read back from storage');
+            ->thenFailsWith(InvariantViolationException::class, 'would not read back from storage');
     }
 
     #[Test]
@@ -706,7 +706,7 @@ final class LedgerTest extends TestCase
                 new AccountOpened(new AccountReference(AccountType::Asset, 'receivable:acme')),
                 new AccountOpened(new AccountReference(AccountType::Liability, 'receivable:acme')),
             )
-            ->thenReplayFailsWith(LogicException::class, 'Ledger stream is corrupt');
+            ->thenReplayFailsWith(InvariantViolationException::class, 'Ledger stream is corrupt');
     }
 
     #[Test]
@@ -755,7 +755,7 @@ final class LedgerTest extends TestCase
         $ledger->recordEntry(JournalSource::fromEvent('sale:1'), Books::sale('sale:1'))->expect('open');
         $repository->persist($ledger);
 
-        $this->expectException(LogicException::class);
+        $this->expectException(SourceAlreadyPosted::class);
         $this->expectExceptionMessage('source event:sale:1 has already been recorded');
 
         $repository

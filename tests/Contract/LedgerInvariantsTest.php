@@ -30,6 +30,7 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psl\Exception\InvariantViolationException;
 use Psl\Math;
 use Psl\Vec;
 
@@ -251,7 +252,10 @@ final class LedgerInvariantsTest extends TestCase
     {
         $period = new AccountingPeriod($label, Instant::of($this->closedThrough ?? Books::AT));
 
-        $this->refuse(self::closing($period), LogicException::class . ': The ledger is already closed through ');
+        $this->refuse(
+            self::closing($period),
+            InvariantViolationException::class . ': The ledger is already closed through ',
+        );
     }
 
     private function repeatTransaction(): void
@@ -287,7 +291,8 @@ final class LedgerInvariantsTest extends TestCase
 
         $this->refuse(
             self::recordingEntry($this->books->reclassifying($posting, $reference, $openTime)),
-            LogicException::class . ": Account {$posting->lines->at(0)->account->code} is already open as ",
+            InvariantViolationException::class
+            . ": Account {$posting->lines->at(0)->account->code} is already open as ",
         );
     }
 
@@ -382,7 +387,7 @@ final class LedgerInvariantsTest extends TestCase
     {
         try {
             return $command($ledger);
-        } catch (LogicException $refusal) {
+        } catch (InvariantViolationException|LogicException $refusal) {
             return $refusal::class . ": {$refusal->getMessage()}";
         }
     }

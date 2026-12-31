@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace JoelButcher\Ledger\Tests\Unit;
 
-use InvalidArgumentException;
 use JoelButcher\Ledger\Contracts\JournalSource;
 use JoelButcher\Ledger\Contracts\JournalSourceType;
 use JoelButcher\Ledger\Contracts\TransactionId;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psl\Exception\InvariantViolationException;
 
 #[CoversClass(JournalSource::class)]
 #[CoversClass(JournalSourceType::class)]
@@ -46,7 +46,7 @@ final class JournalSourceTest extends TestCase
     #[Test]
     public function itRejectsAnEmptyEventReference(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
 
         // Deliberately violates the non-empty-string contract to prove the runtime guard.
         JournalSource::fromEvent(''); // @phpstan-ignore argument.type
@@ -68,7 +68,7 @@ final class JournalSourceTest extends TestCase
     #[Test]
     public function itRejectsAReferenceThatIsNotUtf8(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('A journal source reference must be valid UTF-8, or it could not be stored.');
 
         JournalSource::fromEvent("sale:caf\xe9");

@@ -12,8 +12,8 @@ use LogicException;
  *
  * It has a class of its own because it is the one refusal a redelivered message
  * earns by being redelivered: a consumer can catch it and acknowledge the
- * message, without matching on text and without swallowing the other
- * `LogicException`s, which mean broken wiring.
+ * message, without matching on text and without swallowing the
+ * refusals that mean broken wiring.
  *
  * It means the posting is in the stored books. The ledger object was loaded with it,
  * and it moved the same money, whatever its date. The two cases that only look like

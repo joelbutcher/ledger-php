@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace JoelButcher\Ledger\Contracts\Shared;
 
-use InvalidArgumentException;
+use Psl;
 use Psl\Str;
 
 /**
@@ -23,13 +23,8 @@ abstract readonly class Identifier
 
     final public function __construct(string $value)
     {
-        if ($value === '') {
-            throw new InvalidArgumentException('An identifier value cannot be empty.');
-        }
-
-        if (!Str\is_utf8($value)) {
-            throw new InvalidArgumentException('An identifier value must be valid UTF-8, or it could not be stored.');
-        }
+        Psl\invariant($value !== '', 'An identifier value cannot be empty.');
+        Psl\invariant(Str\is_utf8($value), 'An identifier value must be valid UTF-8, or it could not be stored.');
 
         $this->value = $value;
     }

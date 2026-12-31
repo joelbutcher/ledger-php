@@ -17,12 +17,14 @@ use JoelButcher\Ledger\Contracts\LedgerNotReloaded;
 use JoelButcher\Ledger\Contracts\SourceAlreadyPosted;
 use JoelButcher\Ledger\Contracts\SourcePostedDifferently;
 use JoelButcher\Ledger\Contracts\Transaction;
-use LogicException;
+use Psl;
+use Psl\Exception\InvariantViolationException;
 
 /**
  * The preconditions for each command on the ledger. The aggregate calls one of
- * these, then records; a refusal throws `LogicException` and leaves nothing
- * recorded.
+ * these, then records; a refusal throws and leaves nothing recorded: a
+ * `Psl\invariant()` where nobody would handle the case, and an exception of its own
+ * where a caller must tell it apart.
  *
  * Every check here is a programmer-error invariant: your posting policy builds
  * the entry and your outbox deduplicates the source, so a mismatched entry or a
@@ -123,13 +125,13 @@ final class LedgerPolicy
 
         self::assertRecordedElsewhere($original->source, $sourcesRecordedHere);
 
-        if ($postedFingerprint !== EntryFingerprint::of($original)) {
-            throw new LogicException(
-                "The entry to reverse is not the one that {$original->source->type->value}:"
-                . "{$original->source->reference} posted: it moves other money, or reverses another entry. "
-                . 'Pass the entry as it was posted.',
-            );
-        }
+        Psl\invariant(
+            $postedFingerprint === EntryFingerprint::of($original),
+            'The entry to reverse is not the one that %s:%s posted: it moves other money, or reverses another entry. '
+            . 'Pass the entry as it was posted.',
+            $original->source->type->value,
+            $original->source->reference,
+        );
 
         $reversedBy = $corrections->fullReversalOf($original->source);
 
@@ -168,7 +170,7 @@ final class LedgerPolicy
      * A code referenced twice in one entry is checked against its first occurrence
      * and opened only once.
      *
-     * @throws LogicException when a line reclassifies an account that is already open
+     * @throws InvariantViolationException when a line reclassifies an account that is already open
      *
      * @param array<string, AccountType> $openedAccounts account code => classification, as the stream left it
      *
@@ -197,11 +199,13 @@ final class LedgerPolicy
 
     private static function assertAccountConsistent(AccountType $existing, AccountType $incoming, string $code): void
     {
-        if ($existing !== $incoming) {
-            throw new LogicException(
-                "Account {$code} is already open as {$existing->value} and cannot be reclassified as {$incoming->value}.",
-            );
-        }
+        Psl\invariant(
+            $existing === $incoming,
+            'Account %s is already open as %s and cannot be reclassified as %s.',
+            $code,
+            $existing->value,
+            $incoming->value,
+        );
     }
 
     /**

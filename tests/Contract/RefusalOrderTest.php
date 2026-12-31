@@ -22,11 +22,11 @@ use JoelButcher\Ledger\Infra\Ledger;
 use JoelButcher\Ledger\Infra\LedgerClassNames;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Books;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\RetiredTransfer;
-use LogicException;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psl\Collection\Vector;
+use Psl\Exception\InvariantViolationException;
 
 #[CoversNothing]
 final class RefusalOrderTest extends TestCase
@@ -75,7 +75,7 @@ final class RefusalOrderTest extends TestCase
             JournalLine::credit(Books::sales(), Books::gbp('1.00')),
         ]));
 
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('Account receivable:acme is already open as asset');
 
         $refusal = $ledger->recordEntry($source, $misclassified);

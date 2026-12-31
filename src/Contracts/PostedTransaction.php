@@ -6,7 +6,8 @@ namespace JoelButcher\Ledger\Contracts;
 
 use Brick\DateTime\Instant;
 use Brick\Money\Money;
-use InvalidArgumentException;
+use Psl;
+use Psl\Exception\InvariantViolationException;
 
 /**
  * The ledger's own {@see Transaction}: an id, a type, an amount, where it came
@@ -22,7 +23,7 @@ use InvalidArgumentException;
 final readonly class PostedTransaction implements Transaction
 {
     /**
-     * @throws InvalidArgumentException when the amount is not strictly positive (programmer error)
+     * @throws InvariantViolationException when the amount is not strictly positive (programmer error)
      */
     public function __construct(
         public TransactionId $id,
@@ -31,9 +32,7 @@ final readonly class PostedTransaction implements Transaction
         public Provenance $provenance,
         public Instant $occurredAt,
     ) {
-        if (!$money->isPositive()) {
-            throw new InvalidArgumentException('A transaction amount must be strictly positive.');
-        }
+        Psl\invariant($money->isPositive(), 'A transaction amount must be strictly positive.');
     }
 
     public function id(): TransactionId

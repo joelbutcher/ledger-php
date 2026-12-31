@@ -32,6 +32,7 @@ use JoelButcher\Ledger\Infra\Ledger;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Books;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Transfer;
 use Psl\Collection\Vector;
+use Psl\Exception\InvariantViolationException;
 use Superscript\Monads\Result\Result;
 
 /**
@@ -88,7 +89,7 @@ final class LedgerContext implements Context
                 self::at(self::DEFAULT_TIME),
                 new Vector($lines),
             );
-        } catch (LogicException $refusal) {
+        } catch (InvariantViolationException|LogicException $refusal) {
             $this->refusal = $refusal->getMessage();
 
             return;
@@ -145,7 +146,7 @@ final class LedgerContext implements Context
 
         try {
             $ledger->closePeriod(new AccountingPeriod(self::nonEmpty($label), self::startOf($date)));
-        } catch (LogicException $refusal) {
+        } catch (InvariantViolationException|LogicException $refusal) {
             $this->closeRefusal = $refusal->getMessage();
 
             return;
@@ -261,7 +262,7 @@ final class LedgerContext implements Context
 
         try {
             $result = $command($ledger);
-        } catch (LogicException $refusal) {
+        } catch (InvariantViolationException|LogicException $refusal) {
             $this->refusal = $refusal->getMessage();
 
             return;

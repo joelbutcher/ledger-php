@@ -31,11 +31,11 @@ use JoelButcher\Ledger\Tests\Contract\Fixtures\NamedType;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Transfer;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\UnstoredFeeCodec;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\UnstoredFeeTransfer;
-use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psl\Collection\Vector;
+use Psl\Exception\InvariantViolationException;
 use Psl\Str;
 
 #[CoversClass(LedgerPolicy::class)]
@@ -65,7 +65,7 @@ final class LedgerPolicyTest extends TestCase
     #[Test]
     public function reClosingAPeriodAlreadyClosedIsRefusedRatherThanIgnored(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'The ledger is already closed through 2026-01-01T00:00:00Z; a close must move forward.',
         );
@@ -99,7 +99,7 @@ final class LedgerPolicyTest extends TestCase
     #[Test]
     public function aTransactionWithANegativeAmountIsRefusedEvenWhenItsEntryIsRight(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage("The transaction's amount is GBP -10.00");
 
         LedgerPolicy::assertCanRecordTransaction(
@@ -294,7 +294,7 @@ final class LedgerPolicyTest extends TestCase
     public function aTransactionIsRefusedAnEntryThatDoesNotPostIt(): void
     {
         // Unrecorded, so only the posting-consistency half of the precondition can refuse it.
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('The journal entry does not belong to the transaction being recorded.');
 
         LedgerPolicy::assertCanRecordTransaction(
@@ -315,7 +315,7 @@ final class LedgerPolicyTest extends TestCase
     {
         $entry = $this->entry(JournalSource::fromTransaction(TransactionId::fromString('txn-2')));
 
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('The journal entry does not belong to the transaction being recorded.');
 
         LedgerPolicy::assertCanRecordTransaction(
@@ -336,7 +336,7 @@ final class LedgerPolicyTest extends TestCase
     {
         TransactionTypeRegistry::registerApplication(new UnstoredFeeCodec(), new UnstoredFeeTransfer());
 
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('The journal entry total does not match the transaction amount.');
 
         LedgerPolicy::assertCanRecordTransaction(
@@ -360,7 +360,7 @@ final class LedgerPolicyTest extends TestCase
     {
         $source = JournalSource::fromTransaction(TransactionId::fromString('txn-1'));
 
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('Transaction-backed entries must be recorded through recordTransaction().');
 
         LedgerPolicy::assertCanRecordEntry($source, $this->entry($source), null, false);
@@ -373,7 +373,7 @@ final class LedgerPolicyTest extends TestCase
     #[Test]
     public function aTransactionWhoseEntryWouldNotReadBackIsRefused(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('The journal entry posts GBP 42.0000, which would not read back');
 
         LedgerPolicy::assertCanRecordTransaction(
@@ -390,7 +390,7 @@ final class LedgerPolicyTest extends TestCase
     {
         $source = JournalSource::fromEvent('acme.sale.agreed:sale-1');
 
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('The journal entry posts GBP 42.0000, which would not read back');
 
         LedgerPolicy::assertCanRecordEntry($source, $this->fourDecimalEntry($source), null, false);
@@ -438,7 +438,7 @@ final class LedgerPolicyTest extends TestCase
     #[Test]
     public function anAccountCannotBeReclassified(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(Str\format(
             'Account receivable is already open as %s and cannot be reclassified as %s.',
             AccountType::Income->value,
@@ -459,7 +459,7 @@ final class LedgerPolicyTest extends TestCase
     #[Test]
     public function aReclassifyingLineIsRejectedEvenWhenAnEarlierLineWouldOpenAFreshAccount(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('Account receivable is already open as asset');
 
         LedgerPolicy::accountsToOpen(
@@ -502,7 +502,7 @@ final class LedgerPolicyTest extends TestCase
     #[Test]
     public function anEntryThatContradictsItselfAboutAnAccountIsRejected(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('Account receivable is already open as asset');
 
         LedgerPolicy::accountsToOpen(
