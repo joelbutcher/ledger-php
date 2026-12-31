@@ -34,7 +34,7 @@ class UnsupportedTransactionType extends LogicException
      * A type is about to be recorded after its package retired it. Facts already
      * stored under it still replay; new ones are refused.
      *
-     * @param class-string<TransactionType> $type
+     * @param string $type the type's class, with the case when it is an enum
      */
     public static function retiredType(string $type, string $wireName, string $retiredBy): self
     {
@@ -49,7 +49,7 @@ class UnsupportedTransactionType extends LogicException
      * hold. Recording it would succeed and replaying it would not, so the fact
      * would be written into history unreadable.
      *
-     * @param class-string<TransactionType> $type
+     * @param string $type the type's class, with the case when it is an enum
      */
     public static function unregisteredType(string $type, string $wireName): self
     {
@@ -64,8 +64,8 @@ class UnsupportedTransactionType extends LogicException
      * different type. Replay would hand back that other type, which may move money
      * the other way, so the stored fact would silently mean something else.
      *
-     * @param class-string<TransactionType> $type
-     * @param class-string<TransactionType> $claimant
+     * @param string $type     the type's class, with the case when it is an enum
+     * @param string $claimant the same, for the type that holds the name
      */
     public static function wireNameClaimedByAnotherType(string $type, string $wireName, string $claimant): self
     {

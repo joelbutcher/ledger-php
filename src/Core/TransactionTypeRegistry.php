@@ -17,6 +17,7 @@ use Psl\Regex;
 use Psl\Str;
 use Psl\Type;
 use Throwable;
+use UnitEnum;
 
 /**
  * The registry the ledger records against and replay reads through: which
@@ -36,14 +37,14 @@ use Throwable;
  * 2. package names never start with {@see APPLICATION_PREFIX}, and application
  *    names always do, so the two can never collide;
  * 3. no one may register a name any package has retired;
- * 4. one class maps to one name, and one name to one class;
+ * 4. one type maps to one name, and one name to one type. A type is a class, or a case of an enum;
  * 5. a type registered again names the same codec class it was registered with.
  *
  * Retiring a type stops new facts of it from being recorded. It does not stop
  * replay: facts already stored under it are read through its package's codec, as
  * they were before, so retiring a type never makes a ledger unreadable.
  *
- * Registration only adds. Registering the same class under the same name again,
+ * Registration only adds. Registering the same type under the same name again,
  * or the same package again, changes nothing, so a boot that runs twice is
  * harmless and a name that could be read back once in a process can always be
  * read back as the same type.
@@ -130,7 +131,7 @@ final class TransactionTypeRegistry
      * A registry holding this one's names plus the package's.
      *
      * @throws InvalidArgumentException on a malformed name, a name starting with {@see APPLICATION_PREFIX}, a
-     *     retired name, a name registered to another class, a class registered under another name, a type already
+     *     retired name, a name registered to another type, a type registered under another name, a type already
      *     registered with another codec, or a retired type whose name is already registered (programmer error)
      */
     public function withPackage(TransactionTypePackage $package): self
@@ -144,7 +145,7 @@ final class TransactionTypeRegistry
      * {@see APPLICATION_PREFIX}.
      *
      * @throws InvalidArgumentException on a malformed name, a name without the prefix, a retired name, a name
-     *     registered to another class, a class registered under another name, or a type already registered with
+     *     registered to another type, a type registered under another name, or a type already registered with
      *     another codec (programmer error)
      */
     public function withApplication(TransactionCodec $codec, TransactionType ...$types): self
@@ -164,7 +165,7 @@ final class TransactionTypeRegistry
 
     /**
      * The wire name a fact of this type is stored under, returned only once the
-     * registry confirms that {@see named()} resolves it back to this type's class.
+     * registry confirms that {@see named()} resolves it back to this type.
      * A retired type still has one: whether it may be recorded is
      * {@see assertRecordable()}'s question.
      *
@@ -180,12 +181,16 @@ final class TransactionTypeRegistry
     {
         $wireName = $type->wireName();
         $registered = $this->types[$wireName] ?? throw UnsupportedTransactionType::unregisteredType(
-            $type::class,
+            self::identify($type),
             $wireName,
         );
 
-        if ($registered::class !== $type::class) {
-            throw UnsupportedTransactionType::wireNameClaimedByAnotherType($type::class, $wireName, $registered::class);
+        if (self::identify($registered) !== self::identify($type)) {
+            throw UnsupportedTransactionType::wireNameClaimedByAnotherType(
+                self::identify($type),
+                $wireName,
+                self::identify($registered),
+            );
         }
 
         return $wireName;
@@ -233,7 +238,7 @@ final class TransactionTypeRegistry
         $retiredBy = $this->retired[$wireName] ?? null;
 
         if ($retiredBy !== null) {
-            throw UnsupportedTransactionType::retiredType($type::class, $wireName, $retiredBy);
+            throw UnsupportedTransactionType::retiredType(self::identify($type), $wireName, $retiredBy);
         }
 
         $payload = $this->encode($transaction);
@@ -354,7 +359,7 @@ final class TransactionTypeRegistry
 
         foreach ($retiring as $type) {
             $name = $type->wireName();
-            $class = $type::class;
+            $identity = self::identify($type);
 
             if (!Regex\matches($name, self::NAME_PATTERN)) {
                 throw new InvalidArgumentException(
@@ -375,8 +380,8 @@ final class TransactionTypeRegistry
             $holder = $byName[$name] ?? null;
 
             // Retiring the same type again changes nothing: the first package keeps it.
-            if ($holder !== null && $holder::class === $class && Iter\contains_key($retired, $name)) {
-                self::assertSameCodec($codecs[$name], $codec, $class, $owners[$name], $owner);
+            if ($holder !== null && self::identify($holder) === $identity && Iter\contains_key($retired, $name)) {
+                self::assertSameCodec($codecs[$name], $codec, $identity, $owners[$name], $owner);
 
                 continue;
             }
@@ -384,12 +389,12 @@ final class TransactionTypeRegistry
             if ($holder !== null) {
                 throw new InvalidArgumentException(
                     "{$owner} retires the wire name \"{$name}\", but it is registered to "
-                    . $holder::class
+                    . self::identify($holder)
                     . " by {$owners[$name]}.",
                 );
             }
 
-            self::assertClassIsUnnamed($byName, $class, $name);
+            self::assertTypeIsUnnamed($byName, $identity, $name);
 
             $byName[$name] = $type;
             $codecs[$name] = $codec;
@@ -401,21 +406,21 @@ final class TransactionTypeRegistry
 
         foreach ($types as $type) {
             $name = $type->wireName();
-            $class = $type::class;
+            $identity = self::identify($type);
 
             if (!Regex\matches($name, self::NAME_PATTERN)) {
                 throw new InvalidArgumentException(
-                    "Transaction type wire name \"{$name}\" for {$class} must be a lower_snake_case name.",
+                    "Transaction type wire name \"{$name}\" for {$identity} must be a lower_snake_case name.",
                 );
             }
 
             if ($application !== Str\starts_with($name, self::APPLICATION_PREFIX)) {
                 throw new InvalidArgumentException(
                     $application
-                        ? "Transaction type wire name \"{$name}\" for {$class} must start with \""
+                        ? "Transaction type wire name \"{$name}\" for {$identity} must start with \""
                         . self::APPLICATION_PREFIX
                         . '": that prefix is what keeps application names apart from package names.'
-                        : "Transaction type wire name \"{$name}\" for {$class} must not start with \""
+                        : "Transaction type wire name \"{$name}\" for {$identity} must not start with \""
                         . self::APPLICATION_PREFIX
                         . "\": that prefix is reserved for applications, so {$owner} must choose another.",
                 );
@@ -423,23 +428,23 @@ final class TransactionTypeRegistry
 
             if (Iter\contains_key($retired, $name)) {
                 throw new InvalidArgumentException(
-                    "Transaction type wire name \"{$name}\" for {$class} is retired by {$retired[$name]} and can "
+                    "Transaction type wire name \"{$name}\" for {$identity} is retired by {$retired[$name]} and can "
                     . 'never be registered again.',
                 );
             }
 
             $registered = $byName[$name] ?? null;
 
-            if ($registered !== null && $registered::class === $class) {
+            if ($registered !== null && self::identify($registered) === $identity) {
                 // Listing a type twice in one registration is a mistake in that list,
                 // even though registering it again in a later call is harmless.
                 if (Iter\contains($listed, $name)) {
                     throw new InvalidArgumentException(
-                        "Transaction type {$class} is listed more than once in the registration by {$owner}.",
+                        "Transaction type {$identity} is listed more than once in the registration by {$owner}.",
                     );
                 }
 
-                self::assertSameCodec($codecs[$name], $codec, $class, $owners[$name], $owner);
+                self::assertSameCodec($codecs[$name], $codec, $identity, $owners[$name], $owner);
 
                 $listed[] = $name;
 
@@ -449,12 +454,12 @@ final class TransactionTypeRegistry
             if ($registered !== null) {
                 throw new InvalidArgumentException(
                     "Transaction type wire name \"{$name}\" is claimed by both "
-                    . $registered::class
-                    . " ({$owners[$name]}) and {$class} ({$owner}).",
+                    . self::identify($registered)
+                    . " ({$owners[$name]}) and {$identity} ({$owner}).",
                 );
             }
 
-            self::assertClassIsUnnamed($byName, $class, $name);
+            self::assertTypeIsUnnamed($byName, $identity, $name);
 
             $byName[$name] = $type;
             $codecs[$name] = $codec;
@@ -471,20 +476,20 @@ final class TransactionTypeRegistry
      * was stored. The classes are compared, not the objects: a boot that runs
      * twice builds a new codec each time.
      *
-     * @param class-string<TransactionType> $class
+     * @param string $identity see {@see identify()}
      *
      * @throws InvalidArgumentException when the codecs are of different classes
      */
     private static function assertSameCodec(
         TransactionCodec $registered,
         TransactionCodec $incoming,
-        string $class,
+        string $identity,
         string $registeredBy,
         string $owner,
     ): void {
         if ($registered::class !== $incoming::class) {
             throw new InvalidArgumentException(
-                "Transaction type {$class} is already stored by "
+                "Transaction type {$identity} is already stored by "
                 . $registered::class
                 . " (registered by {$registeredBy}), so {$owner} cannot register it with "
                 . $incoming::class
@@ -495,19 +500,29 @@ final class TransactionTypeRegistry
 
     /**
      * @param array<non-empty-string, TransactionType> $byName
-     * @param class-string<TransactionType>            $class
+     * @param string                                   $identity see {@see identify()}
      *
-     * @throws InvalidArgumentException when the class already holds another name
+     * @throws InvalidArgumentException when the type already holds another name
      */
-    private static function assertClassIsUnnamed(array $byName, string $class, string $name): void
+    private static function assertTypeIsUnnamed(array $byName, string $identity, string $name): void
     {
         foreach ($byName as $registeredName => $registeredType) {
-            if ($registeredType::class === $class) {
+            if (self::identify($registeredType) === $identity) {
                 throw new InvalidArgumentException(
-                    "Transaction type {$class} is registered more than once, under \"{$registeredName}\" and "
+                    "Transaction type {$identity} is registered more than once, under \"{$registeredName}\" and "
                     . "\"{$name}\".",
                 );
             }
         }
+    }
+
+    /**
+     * What makes two objects the same type: their class, since a type is stateless.
+     * The cases of an enum share one class and are different types, so the case
+     * counts as well.
+     */
+    private static function identify(TransactionType $type): string
+    {
+        return $type instanceof UnitEnum ? $type::class . "::{$type->name}" : $type::class;
     }
 }
