@@ -11,7 +11,30 @@ upgrade note. From `v1.0.0` the package follows
 Each release's notes are written once, in its GitHub release, and added here automatically when the
 release is published.
 
-## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.6.0...HEAD)
+## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.6.1...HEAD)
+
+## [v0.6.1](https://github.com/joelbutcher/ledger-php/compare/v0.6.0...v0.6.1) - 2026-12-31
+
+The docs now list every class that semantic versioning will cover from `v1.0.0`. ([#24](https://github.com/joelbutcher/ledger-php/issues/24))
+
+### Changed
+
+- `LedgerPolicy`, `LedgerPostingRules` and `EntryFingerprint` are marked `@internal`.
+- `LedgerAggregateRoot` is for type hints, not for you to implement. A minor version may add a method to it.
+
+### Added
+
+- [The PHP API](https://github.com/joelbutcher/ledger-php/blob/main/docs/stability.md#the-php-api) lists every public class.
+
+### Upgrade note
+
+No behaviour changes. If you call one of the three internal classes, stop before `v1.0.0`: they may change in any release.
+
+### What's Changed
+
+* Say which classes are public API by @joelbutcher in https://github.com/joelbutcher/ledger-php/pull/35
+
+**Full Changelog**: https://github.com/joelbutcher/ledger-php/compare/v0.6.0...v0.6.1
 
 ## [v0.6.0](https://github.com/joelbutcher/ledger-php/compare/v0.5.0...v0.6.0) - 2026-12-31
 
