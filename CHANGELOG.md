@@ -11,7 +11,25 @@ upgrade note. From `v1.0.0` the package follows
 Each release's notes are written once, in its GitHub release, and added here automatically when the
 release is published.
 
-## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.6.2...HEAD)
+## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.7.0...HEAD)
+
+## [v0.7.0](https://github.com/joelbutcher/ledger-php/compare/v0.6.2...v0.7.0) - 2026-12-31
+
+You can now list your transaction types as a backed enum. ([#21](https://github.com/joelbutcher/ledger-php/issues/21))
+
+### Added
+
+- Each case of an enum that implements `TransactionType` is a type of its own, so `TransactionTypeRegistry::registerApplication($codec, ...LeasePayment::cases())` works. It used to fail with "registered more than once". See [Your own transaction types](https://github.com/joelbutcher/ledger-php/blob/main/docs/extending.md#your-own-transaction-types).
+
+### Upgrade note
+
+None. Types that are classes work as before, and no stored format changes.
+
+### What's Changed
+
+* Let the cases of an enum be transaction types by @joelbutcher in https://github.com/joelbutcher/ledger-php/pull/37
+
+**Full Changelog**: https://github.com/joelbutcher/ledger-php/compare/v0.6.2...v0.7.0
 
 ## [v0.6.2](https://github.com/joelbutcher/ledger-php/compare/v0.6.1...v0.6.2) - 2026-12-31
 
