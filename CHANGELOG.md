@@ -11,7 +11,29 @@ upgrade note. From `v1.0.0` the package follows
 Each release's notes are written once, in its GitHub release, and added here automatically when the
 release is published.
 
-## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.9.0...HEAD)
+## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.10.0...HEAD)
+
+## [v0.10.0](https://github.com/joelbutcher/ledger-php/compare/v0.9.0...v0.10.0) - 2026-12-31
+
+A long ledger can now be loaded from a snapshot, instead of replaying its whole stream before each posting. ([#18](https://github.com/joelbutcher/ledger-php/issues/18))
+
+### Added
+
+- `EventSourcedLedgerRepository` takes an optional EventSauce `SnapshotRepository` as `snapshots`. Call `storeSnapshot($id)` now and then, and `retrieve()` replays only the events that came after. See [Snapshots](https://github.com/joelbutcher/ledger-php/blob/main/docs/guide.md#snapshots).
+
+### Documentation
+
+- The guide's retry loop waits for a short random time before it tries again.
+
+### Upgrade note
+
+None. Without a snapshot repository a ledger loads as before, and no stored format changes.
+
+### What's Changed
+
+* Load a long ledger from a snapshot by @joelbutcher in https://github.com/joelbutcher/ledger-php/pull/42
+
+**Full Changelog**: https://github.com/joelbutcher/ledger-php/compare/v0.9.0...v0.10.0
 
 ## [v0.9.0](https://github.com/joelbutcher/ledger-php/compare/v0.8.0...v0.9.0) - 2026-12-31
 
