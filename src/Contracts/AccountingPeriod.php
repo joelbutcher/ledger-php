@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace JoelButcher\Ledger\Contracts;
 
 use Brick\DateTime\Instant;
-use InvalidArgumentException;
+use Psl;
 use Psl\Str;
 
 /**
@@ -31,15 +31,11 @@ final readonly class AccountingPeriod
         string $label,
         public Instant $closesAt,
     ) {
-        if ($label === '') {
-            throw new InvalidArgumentException('An accounting period label cannot be empty.');
-        }
-
-        if (!Str\is_utf8($label)) {
-            throw new InvalidArgumentException(
-                'An accounting period label must be valid UTF-8, or it could not be stored.',
-            );
-        }
+        Psl\invariant($label !== '', 'An accounting period label cannot be empty.');
+        Psl\invariant(
+            Str\is_utf8($label),
+            'An accounting period label must be valid UTF-8, or it could not be stored.',
+        );
 
         $this->label = $label;
     }

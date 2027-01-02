@@ -18,6 +18,7 @@ use JoelButcher\Ledger\Contracts\JournalLine;
 use JoelButcher\Ledger\Contracts\JournalSource;
 use JoelButcher\Ledger\Contracts\LedgerId;
 use JoelButcher\Ledger\Contracts\PostedTransaction;
+use JoelButcher\Ledger\Contracts\SourceAlreadyPosted;
 use JoelButcher\Ledger\Contracts\TransactionId;
 use JoelButcher\Ledger\Core\Events\AccountingPeriodClosed;
 use JoelButcher\Ledger\Core\Events\AccountOpened;
@@ -31,7 +32,6 @@ use JoelButcher\Ledger\Tests\Contract\Fixtures\MemoTransaction;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\MemoTransfer;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\RetiredTransfer;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\VersionCheckingMessageRepository;
-use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -193,7 +193,7 @@ final class LedgerEventSerializationTest extends TestCase
         $refused = $replayed->recordTransaction($late, Books::posted($late));
         self::assertTrue($refused->isErr(), 'The close survives the round trip, so an earlier entry is refused.');
 
-        $this->expectException(LogicException::class);
+        $this->expectException(SourceAlreadyPosted::class);
         $this->expectExceptionMessage('has already been recorded');
 
         $replayed->recordTransaction($transfer, Books::posted($transfer))->expect('open');

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace JoelButcher\Ledger\Tests\Unit\Shared;
 
-use InvalidArgumentException;
 use JoelButcher\Ledger\Contracts\LedgerId;
 use JoelButcher\Ledger\Contracts\Shared\AggregateRootIdentifier;
 use JoelButcher\Ledger\Contracts\Shared\Identifier;
@@ -12,6 +11,7 @@ use JoelButcher\Ledger\Contracts\TransactionId;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psl\Exception\InvariantViolationException;
 
 #[CoversClass(Identifier::class)]
 #[CoversClass(AggregateRootIdentifier::class)]
@@ -73,7 +73,7 @@ final class IdentifierTest extends TestCase
     #[Test]
     public function itRejectsAnEmptyValue(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('An identifier value cannot be empty.');
 
         TransactionId::fromString('');
@@ -91,7 +91,7 @@ final class IdentifierTest extends TestCase
     #[Test]
     public function itRejectsAValueThatIsNotUtf8(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('An identifier value must be valid UTF-8, or it could not be stored.');
 
         TransactionId::fromString("caf\xe9");

@@ -14,8 +14,7 @@ use JoelButcher\Ledger\Contracts\JournalSource;
 use JoelButcher\Ledger\Contracts\Shared\InstantText;
 use JoelButcher\Ledger\Contracts\Transaction;
 use JoelButcher\Ledger\Core\Shared\PayloadValues;
-use LogicException;
-use Psl\Str;
+use Psl;
 
 /**
  * Consistency checks between a journal entry and what it claims to post.
@@ -25,7 +24,7 @@ use Psl\Str;
  * A balanced entry that contradicts its transaction is refused. An event-backed
  * entry must carry a non-transaction source matching the one supplied. Your
  * posting policy builds the entry, so a mismatch is programmer error and throws
- * `LogicException`.
+ * through `Psl\invariant()`.
  *
  * @internal
  */
@@ -33,21 +32,23 @@ final class LedgerPostingRules
 {
     public static function assertPostsTransaction(Transaction $transaction, JournalEntry $entry): void
     {
-        if (!$entry->source->equals(JournalSource::fromTransaction($transaction->id()))) {
-            throw new LogicException('The journal entry does not belong to the transaction being recorded.');
-        }
-
-        if (!$entry->occurredAt->isEqualTo($transaction->occurredAt())) {
-            throw new LogicException('The journal entry timestamp does not match the transaction.');
-        }
+        Psl\invariant(
+            $entry->source->equals(JournalSource::fromTransaction($transaction->id())),
+            'The journal entry does not belong to the transaction being recorded.',
+        );
+        Psl\invariant(
+            $entry->occurredAt->isEqualTo($transaction->occurredAt()),
+            'The journal entry timestamp does not match the transaction.',
+        );
 
         $currency = $transaction->money()->getCurrency()->getCurrencyCode();
         $moved = BigDecimal::zero();
 
         foreach ($entry->lines as $line) {
-            if ($line->amount->getCurrency()->getCurrencyCode() !== $currency) {
-                throw new LogicException('The journal entry posts a currency other than the transaction currency.');
-            }
+            Psl\invariant(
+                $line->amount->getCurrency()->getCurrencyCode() === $currency,
+                'The journal entry posts a currency other than the transaction currency.',
+            );
 
             $moved = $moved->plus($line->amount->getAmount());
         }
@@ -59,12 +60,11 @@ final class LedgerPostingRules
         // reaches here could tell the two apart.
         $perSide = $transaction->amountPerSide();
 
-        if (
-            $perSide->getCurrency()->getCurrencyCode() !== $currency
-            || !$moved->isEqualTo($perSide->getAmount()->multipliedBy(2))
-        ) {
-            throw new LogicException('The journal entry total does not match the transaction amount.');
-        }
+        Psl\invariant(
+            $perSide->getCurrency()->getCurrencyCode() === $currency
+            && $moved->isEqualTo($perSide->getAmount()->multipliedBy(2)),
+            'The journal entry total does not match the transaction amount.',
+        );
     }
 
     /**
@@ -75,12 +75,13 @@ final class LedgerPostingRules
      */
     public static function assertMovesMoney(Transaction $transaction): void
     {
-        if (!$transaction->money()->isPositive()) {
-            throw new LogicException(
-                "The transaction's amount is {$transaction->money()}, and it must be strictly positive: its type "
-                . 'says which way the money runs.',
-            );
-        }
+        $money = $transaction->money();
+
+        Psl\invariant(
+            $money->isPositive(),
+            "The transaction's amount is %s, and it must be strictly positive: its type says which way the money runs.",
+            (string) $money,
+        );
     }
 
     /**
@@ -95,19 +96,18 @@ final class LedgerPostingRules
     public static function assertAmountsReadBack(JournalEntry $entry): void
     {
         foreach ($entry->lines as $line) {
-            if (!$line->amount->getContext() instanceof DefaultContext) {
-                throw new LogicException(
-                    "The journal entry posts {$line->amount} in a money context of its own, which is not stored. "
-                    . "Convert the amount to Brick's default context first.",
-                );
-            }
-
-            if (!PayloadValues::readsBack($line->amount)) {
-                throw new LogicException(
-                    "The journal entry posts {$line->amount}, which would not read back from storage as the same "
-                    . 'amount. Use the ISO currency at its standard number of decimals.',
-                );
-            }
+            Psl\invariant(
+                $line->amount->getContext() instanceof DefaultContext,
+                'The journal entry posts %s in a money context of its own, which is not stored. '
+                . "Convert the amount to Brick's default context first.",
+                (string) $line->amount,
+            );
+            Psl\invariant(
+                PayloadValues::readsBack($line->amount),
+                'The journal entry posts %s, which would not read back from storage as the same '
+                . 'amount. Use the ISO currency at its standard number of decimals.',
+                (string) $line->amount,
+            );
         }
     }
 
@@ -152,22 +152,23 @@ final class LedgerPostingRules
      */
     public static function assertCloseMovesForward(AccountingPeriod $period, ?Instant $closedThrough): void
     {
-        if ($closedThrough !== null && !$period->closesAt->isAfter($closedThrough)) {
-            throw new LogicException(Str\format(
-                'The ledger is already closed through %s; a close must move forward.',
-                InstantText::of($closedThrough),
-            ));
+        if ($closedThrough === null) {
+            return;
         }
+
+        Psl\invariant(
+            $period->closesAt->isAfter($closedThrough),
+            'The ledger is already closed through %s; a close must move forward.',
+            InstantText::of($closedThrough),
+        );
     }
 
     public static function assertBacksEventSource(JournalSource $source, JournalEntry $entry): void
     {
-        if ($source->isTransaction()) {
-            throw new LogicException('Transaction-backed entries must be recorded through recordTransaction().');
-        }
-
-        if (!$entry->source->equals($source)) {
-            throw new LogicException('The journal entry does not belong to the supplied source.');
-        }
+        Psl\invariant(
+            !$source->isTransaction(),
+            'Transaction-backed entries must be recorded through recordTransaction().',
+        );
+        Psl\invariant($entry->source->equals($source), 'The journal entry does not belong to the supplied source.');
     }
 }

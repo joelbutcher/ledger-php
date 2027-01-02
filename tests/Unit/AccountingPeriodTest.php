@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace JoelButcher\Ledger\Tests\Unit;
 
 use Brick\DateTime\Instant;
-use InvalidArgumentException;
 use JoelButcher\Ledger\Contracts\AccountingPeriod;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psl\Exception\InvariantViolationException;
 
 #[CoversClass(AccountingPeriod::class)]
 final class AccountingPeriodTest extends TestCase
@@ -53,7 +53,7 @@ final class AccountingPeriodTest extends TestCase
     #[Test]
     public function itRejectsAnEmptyLabelBecauseAClosedPeriodMustBeNameableInAReport(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('An accounting period label cannot be empty.');
 
         new AccountingPeriod('', Instant::of(self::AUGUST_ENDS));
@@ -62,7 +62,7 @@ final class AccountingPeriodTest extends TestCase
     #[Test]
     public function itRejectsALabelThatIsNotUtf8(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('An accounting period label must be valid UTF-8, or it could not be stored.');
 
         new AccountingPeriod("f\xe9vrier", Instant::of(self::AUGUST_ENDS));

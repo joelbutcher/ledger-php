@@ -38,12 +38,12 @@ use JoelButcher\Ledger\Infra\LedgerClassNames;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Books;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\JsonSnapshotRepository;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\RewritingMessageRepository;
-use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psl\Collection\Vector;
+use Psl\Exception\InvariantViolationException;
 use Psl\Str;
 use RuntimeException;
 
@@ -420,7 +420,7 @@ final class LedgerSnapshotTest extends TestCase
         $ledger->closePeriod(new AccountingPeriod('2025', Instant::of(Books::AT)));
         $ledger->releaseEvents();
 
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'This ledger object recorded something, and cannot tell whether it was saved. Load the ledger again '
             . 'before taking a snapshot.',
@@ -432,7 +432,7 @@ final class LedgerSnapshotTest extends TestCase
     #[Test]
     public function aRepositoryWithNowhereToKeepSnapshotsSaysSo(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('Pass a snapshot repository to EventSourcedLedgerRepository to store snapshots.');
 
         self::repository($this->messages)->storeSnapshot(self::id());
@@ -451,7 +451,7 @@ final class LedgerSnapshotTest extends TestCase
             self::fail('A corrupt stream was loaded.');
         } catch (UnableToReconstituteAggregateRoot $refusal) {
             self::assertStringContainsString('Ledger stream is corrupt: account cash', $refusal->getMessage());
-            self::assertInstanceOf(LogicException::class, $refusal->getPrevious());
+            self::assertInstanceOf(InvariantViolationException::class, $refusal->getPrevious());
         }
     }
 

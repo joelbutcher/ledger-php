@@ -6,10 +6,11 @@ namespace JoelButcher\Ledger\Infra;
 
 use EventSauce\EventSourcing\ClassNameInflector;
 use EventSauce\EventSourcing\ExplicitlyMappedClassNameInflector;
-use InvalidArgumentException;
 use JoelButcher\Ledger\Core\LedgerEventNames;
 use JoelButcher\Ledger\Core\LedgerIdentifierNames;
+use Psl;
 use Psl\Dict;
+use Psl\Exception\InvariantViolationException;
 use Psl\Iter;
 use Psl\Str;
 
@@ -50,7 +51,7 @@ final class LedgerClassNames
      *
      * @return array<class-string, non-empty-string>
      *
-     * @throws InvalidArgumentException when the prefix is not lowercase letters and underscores,
+     * @throws InvariantViolationException when the prefix is not lowercase letters and underscores,
      *     starting with a letter (programmer error)
      */
     public static function map(string $prefix): array
@@ -67,7 +68,7 @@ final class LedgerClassNames
      *     other classes in the same event store. A class with a list of names is written under the first and
      *     read under all of them
      *
-     * @throws InvalidArgumentException when the prefix is not lowercase letters and underscores,
+     * @throws InvariantViolationException when the prefix is not lowercase letters and underscores,
      *     starting with a letter, or when a class or a name appears twice (programmer error)
      */
     public static function inflector(string $prefix, array $alongside = []): ClassNameInflector
@@ -76,14 +77,19 @@ final class LedgerClassNames
         $classes = Dict\flip($map);
 
         foreach ($alongside as $class => $names) {
-            if (Iter\contains_key($map, $class)) {
-                throw new InvalidArgumentException("{$class} already has a stored name, given by the ledger.");
-            }
+            Psl\invariant(
+                !Iter\contains_key($map, $class),
+                '%s already has a stored name, given by the ledger.',
+                $class,
+            );
 
             foreach (\is_string($names) ? [$names] : $names as $name) {
                 if (Iter\contains_key($classes, $name)) {
-                    throw new InvalidArgumentException(
-                        "The stored name \"{$name}\" is given to both {$classes[$name]} and {$class}.",
+                    Psl\invariant_violation(
+                        'The stored name "%s" is given to both %s and %s.',
+                        $name,
+                        $classes[$name],
+                        $class,
                     );
                 }
 
@@ -102,7 +108,7 @@ final class LedgerClassNames
      * test as well if you build the inflector from a map of your own: it fails when a
      * new version of the ledger adds a class that your map lacks.
      *
-     * @throws InvalidArgumentException when a ledger class has another name, or its name reads back as another class
+     * @throws InvariantViolationException when a ledger class has another name, or its name reads back as another class
      */
     public static function assertNamedBy(ClassNameInflector $inflector): void
     {
@@ -110,7 +116,7 @@ final class LedgerClassNames
 
         try {
             $names = self::map(Str\strip_suffix($root, '.ledger'));
-        } catch (InvalidArgumentException $exception) {
+        } catch (InvariantViolationException $exception) {
             throw self::misnamed(Ledger::class, $root, $exception);
         }
 
@@ -123,20 +129,22 @@ final class LedgerClassNames
 
             $readBack = $inflector->typeToClassName($name);
 
-            if ($readBack !== $class) {
-                throw new InvalidArgumentException(
-                    "The inflector reads \"{$name}\" back as {$readBack}, but it is the stored name of {$class}.",
-                );
-            }
+            Psl\invariant(
+                $readBack === $class,
+                'The inflector reads "%s" back as %s, but it is the stored name of %s.',
+                $name,
+                $readBack,
+                $class,
+            );
         }
     }
 
     private static function misnamed(
         string $class,
         string $name,
-        ?InvalidArgumentException $previous = null,
-    ): InvalidArgumentException {
-        return new InvalidArgumentException(
+        ?InvariantViolationException $previous = null,
+    ): InvariantViolationException {
+        return new InvariantViolationException(
             "The inflector names {$class} \"{$name}\", which is not its ledger name. Use "
             . 'LedgerClassNames::inflector(), and pass it the names of your own classes.',
             previous: $previous,

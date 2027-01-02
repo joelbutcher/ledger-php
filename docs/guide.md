@@ -452,26 +452,30 @@ machines' clocks can disagree. Like the rest of the stream, keep the header for 
 
 ## What it refuses
 
+A mistake in the calling code throws `Psl\Exception\InvariantViolationException`. It is a `RuntimeException`, so don't
+let code that retries on `RuntimeException` retry it: the same call fails the same way every time. A refusal you may
+want to handle has a class of its own, which is a `LogicException`.
+
 | Case | Outcome |
 |---|---|
 | An entry dated before the close boundary | `Err(ClosedAccountingPeriod)`, nothing recorded |
 | Lines that do not balance per currency, or no lines | `UnbalancedJournalEntry` from `JournalEntry::of()` |
-| A zero or negative journal line, or a zero or negative `PostedTransaction` | `InvalidArgumentException` |
-| An id, account code, source reference, provenance reference or period label that is empty or not valid UTF-8 | `InvalidArgumentException` |
-| A provenance type that is not lower_snake_case | `InvalidArgumentException` |
+| A zero or negative journal line, or a zero or negative `PostedTransaction` | `InvariantViolationException` |
+| An id, account code, source reference, provenance reference or period label that is empty or not valid UTF-8 | `InvariantViolationException` |
+| A provenance type that is not lower_snake_case | `InvariantViolationException` |
 | An entry already posted for its source | `SourceAlreadyPosted` (a `LogicException`) |
 | An entry whose source already posted different money | `SourcePostedDifferently` (a `LogicException`) |
 | A source recorded twice on one ledger object, or an entry recorded and reversed on one, without loading it again | `LedgerNotReloaded` (a `LogicException`) |
 | `reverse()` of an entry this ledger has not posted | `EntryNotPosted` (a `LogicException`) |
 | `reverse()` of an entry that another reversal already undoes | `EntryAlreadyReversed` (a `LogicException`) |
 | `reverse()` of an entry that is corrected but not undone | `EntryPartlyCorrected` (a `LogicException`) |
-| `reverse()` of an entry that differs from the one posted | `LogicException` |
-| An amount that would not read back from storage the same, such as a custom currency scale, or one in a Brick context other than the default | `LogicException`, or `UnsupportedTransactionType` for the transaction's own amount |
-| A transaction whose entry does not match it (other source, time, currency or amount) | `LogicException` |
-| A transaction of your own class whose `money()` is zero or negative | `LogicException` |
-| A transaction-backed source passed to `recordEntry()`, or an entry whose source is not the one passed | `LogicException` |
-| An account code seen again with a different `AccountType` | `LogicException` |
-| A reversal that keeps the source it reverses | `LogicException` |
-| A period close that does not move forward | `LogicException` |
+| `reverse()` of an entry that differs from the one posted | `InvariantViolationException` |
+| An amount that would not read back from storage the same, such as a custom currency scale, or one in a Brick context other than the default | `InvariantViolationException`, or `UnsupportedTransactionType` for the transaction's own amount |
+| A transaction whose entry does not match it (other source, time, currency or amount) | `InvariantViolationException` |
+| A transaction of your own class whose `money()` is zero or negative | `InvariantViolationException` |
+| A transaction-backed source passed to `recordEntry()`, or an entry whose source is not the one passed | `InvariantViolationException` |
+| An account code seen again with a different `AccountType` | `InvariantViolationException` |
+| A reversal that keeps the source it reverses | `InvariantViolationException` |
+| A period close that does not move forward | `InvariantViolationException` |
 | A transaction whose type is retired or not registered, or whose payload JSON cannot hold or its codec cannot read back | `UnsupportedTransactionType` |
 | A stored transaction whose type nothing registers | `UnsupportedTransactionType`, wrapped in EventSauce's `UnableToReconstituteAggregateRoot` when it comes from `retrieve()`; read it with `getPrevious()` |

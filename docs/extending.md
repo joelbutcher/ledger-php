@@ -71,7 +71,7 @@ TransactionTypeRegistry::registerApplication(new PostedTransactionCodec(), ...Le
 Renaming a case is safe, but changing its value is not: the value is what is stored.
 
 Every name is lower_snake_case (`/^[a-z]+(_[a-z]+)*\z/`). A name that is malformed, already claimed by
-another type, or retired is refused with an `InvalidArgumentException` at registration, so a mistake
+another type, or retired is refused with a `Psl\Exception\InvariantViolationException` at registration, so a mistake
 shows up at boot rather than in a stream. So is a type registered again with a different codec class.
 
 ## Registering a transaction-type package
@@ -248,7 +248,7 @@ The ledger owns the format of its stored names; you own the prefix. With `acme`:
 | `Infra\LedgerClassNames::map('acme')` / `inflector('acme')` | all three, merged, for a store that holds only ledgers |
 
 A prefix is lowercase letters and underscores, starting with a letter. Anything else throws
-`InvalidArgumentException`. Pick it once: it is part of every stored name, so changing it orphans every
+`Psl\Exception\InvariantViolationException`. Pick it once: it is part of every stored name, so changing it orphans every
 stream already written.
 
 If your store holds aggregates of your own, pass their names along, and use the one inflector everywhere:

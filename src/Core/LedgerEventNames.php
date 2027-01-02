@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace JoelButcher\Ledger\Core;
 
-use InvalidArgumentException;
 use JoelButcher\Ledger\Core\Events\AccountingPeriodClosed;
 use JoelButcher\Ledger\Core\Events\AccountOpened;
 use JoelButcher\Ledger\Core\Events\JournalEntryPosted;
 use JoelButcher\Ledger\Core\Events\TransactionRecorded;
+use Psl;
+use Psl\Exception\InvariantViolationException;
 use Psl\Regex;
 
 /**
@@ -46,16 +47,16 @@ final class LedgerEventNames
     /**
      * @return array<class-string, non-empty-string>
      *
-     * @throws InvalidArgumentException when the prefix is not lowercase letters and underscores,
+     * @throws InvariantViolationException when the prefix is not lowercase letters and underscores,
      *     starting with a letter (programmer error)
      */
     public static function under(string $prefix): array
     {
-        if (!Regex\matches($prefix, self::PREFIX_PATTERN)) {
-            throw new InvalidArgumentException(
-                "Stored name prefix \"{$prefix}\" must be lowercase letters and underscores, starting with a letter.",
-            );
-        }
+        Psl\invariant(
+            Regex\matches($prefix, self::PREFIX_PATTERN),
+            'Stored name prefix "%s" must be lowercase letters and underscores, starting with a letter.',
+            $prefix,
+        );
 
         $names = [];
 

@@ -6,7 +6,6 @@ namespace JoelButcher\Ledger\Tests\Unit;
 
 use Brick\DateTime\Instant;
 use Brick\Money\Money;
-use InvalidArgumentException;
 use JoelButcher\Ledger\Contracts\PostedTransaction;
 use JoelButcher\Ledger\Contracts\Provenance;
 use JoelButcher\Ledger\Contracts\TransactionId;
@@ -32,6 +31,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psl\Exception\InvariantViolationException;
 use Psl\Type\Exception\CoercionException;
 
 #[CoversClass(TransactionTypeRegistry::class)]
@@ -425,7 +425,7 @@ final class TransactionTypeRegistryTest extends TestCase
     #[DataProvider('malformedNames')]
     public function aPackageNameMustBeLowerSnakeCase(string $name): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             "Transaction type wire name \"{$name}\" for " . NamedType::class . ' must be a lower_snake_case name.',
         );
@@ -440,7 +440,7 @@ final class TransactionTypeRegistryTest extends TestCase
     #[DataProvider('malformedNames')]
     public function anApplicationNameMustBeLowerSnakeCase(string $name): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('must be a lower_snake_case name.');
 
         TransactionTypeRegistry::empty()->withApplication(new PostedTransactionCodec(), new NamedType('x_' . $name));
@@ -453,7 +453,7 @@ final class TransactionTypeRegistryTest extends TestCase
     #[DataProvider('malformedNames')]
     public function aRetiredNameMustBeLowerSnakeCase(string $name): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             "Retired wire name \"{$name}\" declared by acme/bad must be a lower_snake_case name.",
         );
@@ -468,7 +468,7 @@ final class TransactionTypeRegistryTest extends TestCase
     #[Test]
     public function aPackageNameMayNotUseTheApplicationPrefix(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'Transaction type wire name "x_transfer" for '
             . NamedType::class
@@ -491,7 +491,7 @@ final class TransactionTypeRegistryTest extends TestCase
     #[Test]
     public function anApplicationNameMustUseTheApplicationPrefix(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'Transaction type wire name "xenon" for '
             . NamedType::class
@@ -512,7 +512,7 @@ final class TransactionTypeRegistryTest extends TestCase
     #[Test]
     public function noPackageMayRegisterANameAnotherPackageRetired(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'Transaction type wire name "test_retired" for '
             . NamedType::class
@@ -527,7 +527,7 @@ final class TransactionTypeRegistryTest extends TestCase
     #[Test]
     public function aPackageMayNotRegisterANameItRetiresItself(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('is retired by acme/confused');
 
         TransactionTypeRegistry::empty()->withPackage(
@@ -538,7 +538,7 @@ final class TransactionTypeRegistryTest extends TestCase
     #[Test]
     public function aPackageMayNotRetireANameAlreadyRegistered(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'acme/late retires the wire name "test_transfer", but it is registered to '
             . Transfer::class
@@ -562,7 +562,7 @@ final class TransactionTypeRegistryTest extends TestCase
     #[Test]
     public function aPackageMayNotRetireItsOwnTypeInALaterRegistration(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('acme/late retires the wire name "test_transfer", but it is registered to');
 
         self::fixtures()->withPackage(new AnotherPackage('acme/late', [], [new Transfer()]));
@@ -571,7 +571,7 @@ final class TransactionTypeRegistryTest extends TestCase
     #[Test]
     public function twoClassesMayNotBeRetiredUnderOneName(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('acme/late retires the wire name "test_retired", but it is registered to '
         . RetiredTransfer::class);
 
@@ -581,7 +581,7 @@ final class TransactionTypeRegistryTest extends TestCase
     #[Test]
     public function oneClassMayNotBeRetiredUnderAnotherName(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('is registered more than once, under "test_a" and "test_b"');
 
         TransactionTypeRegistry::empty()
@@ -607,7 +607,7 @@ final class TransactionTypeRegistryTest extends TestCase
         self::assertSame(FixturePackage::NAME, $registry->ownerOf(FixturePackage::RETIRED));
         self::assertSame('acme/late', $registry->ownerOf('test_older'));
 
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('is retired by ' . FixturePackage::NAME . ' and can never');
 
         $registry->withPackage(new AnotherPackage('acme/later', [new NamedType(FixturePackage::RETIRED)]));
@@ -618,7 +618,7 @@ final class TransactionTypeRegistryTest extends TestCase
     #[Test]
     public function twoClassesMayNotClaimOneName(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'Transaction type wire name "test_transfer" is claimed by both '
             . Transfer::class
@@ -635,7 +635,7 @@ final class TransactionTypeRegistryTest extends TestCase
     #[Test]
     public function oneClassMayNotTakeTwoNames(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'Transaction type ' . NamedType::class . ' is registered more than once, under "test_a" and "test_b".',
         );
@@ -649,7 +649,7 @@ final class TransactionTypeRegistryTest extends TestCase
     #[Test]
     public function oneClassMayNotTakeTwoNamesAcrossRegistrations(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('is registered more than once, under "test_a" and "test_c"');
 
         TransactionTypeRegistry::empty()
@@ -685,7 +685,7 @@ final class TransactionTypeRegistryTest extends TestCase
     #[Test]
     public function aRegisteredTypeMayNotBeRegisteredAgainWithAnotherCodec(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'Transaction type '
             . Transfer::class
@@ -704,7 +704,7 @@ final class TransactionTypeRegistryTest extends TestCase
     #[Test]
     public function aRetiredTypeMayNotBeRetiredAgainWithAnotherCodec(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'Transaction type ' . RetiredTransfer::class . ' is already stored by ' . PostedTransactionCodec::class,
         );
@@ -715,7 +715,7 @@ final class TransactionTypeRegistryTest extends TestCase
     #[Test]
     public function aTypeListedTwiceInOneApplicationRegistrationIsRefused(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'Transaction type ' . MemoTransfer::class . ' is listed more than once in the registration by application.',
         );
@@ -726,7 +726,7 @@ final class TransactionTypeRegistryTest extends TestCase
     #[Test]
     public function aTypeListedTwiceInOnePackageIsRefusedEvenWhenAlreadyRegistered(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'Transaction type ' . Transfer::class . ' is listed more than once in the registration by acme/twice.',
         );
@@ -737,7 +737,7 @@ final class TransactionTypeRegistryTest extends TestCase
     #[Test]
     public function aPackageCannotRetireAnApplicationName(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'Retired wire name "x_memo_transfer" declared by acme/greedy must not start with "x_": that prefix '
             . 'belongs to applications, so no package can retire it.',
@@ -795,7 +795,7 @@ final class TransactionTypeRegistryTest extends TestCase
         try {
             TransactionTypeRegistry::registerPackage(new AnotherPackage('acme/bad', [new NamedType('Bad')]));
             self::fail('A malformed name must be refused.');
-        } catch (InvalidArgumentException) {
+        } catch (InvariantViolationException) {
             self::assertSame($before, TransactionTypeRegistry::global());
         }
     }

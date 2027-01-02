@@ -33,6 +33,7 @@ use JoelButcher\Ledger\Examples\Support\RentAdjusted;
 use JoelButcher\Ledger\Examples\Support\RentCharged;
 use JoelButcher\Ledger\Examples\Support\RentPackage;
 use JoelButcher\Ledger\Examples\Support\RentReturned;
+use Psl\Exception\InvariantViolationException;
 
 use function JoelButcher\Ledger\Examples\Support\print_when_run_directly;
 
@@ -65,7 +66,7 @@ $refusal = static function (Closure $registration) use ($registry): string {
         $registration($registry);
 
         return 'accepted';
-    } catch (InvalidArgumentException $exception) {
+    } catch (InvariantViolationException $exception) {
         return $exception->getMessage();
     }
 };

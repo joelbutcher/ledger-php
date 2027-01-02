@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace JoelButcher\Ledger\Tests\Contract;
 
-use InvalidArgumentException;
 use JoelButcher\Ledger\Contracts\UnsupportedTransactionType;
 use JoelButcher\Ledger\Core\PostedTransactionCodec;
 use JoelButcher\Ledger\Core\TransactionTypeRegistry;
@@ -13,6 +12,7 @@ use JoelButcher\Ledger\Tests\Contract\Fixtures\LeasePayment;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psl\Exception\InvariantViolationException;
 
 /**
  * The cases of an enum share one class, so telling types apart by class alone refused
@@ -43,7 +43,7 @@ final class EnumTransactionTypesTest extends TestCase
     #[Test]
     public function oneCaseListedTwiceIsRefusedByItsName(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'Transaction type '
             . LeasePayment::class
@@ -61,7 +61,7 @@ final class EnumTransactionTypesTest extends TestCase
     #[Test]
     public function twoCasesCannotShareAName(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'Transaction type wire name "x_payment" is claimed by both '
             . IndistinctPayment::class

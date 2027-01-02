@@ -23,12 +23,12 @@ use JoelButcher\Ledger\Core\LedgerPostingRules;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\MemoTransaction;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\MemoTransfer;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Transfer;
-use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psl\Collection\Vector;
+use Psl\Exception\InvariantViolationException;
 
 #[CoversClass(LedgerPostingRules::class)]
 final class LedgerPostingRulesTest extends TestCase
@@ -82,7 +82,7 @@ final class LedgerPostingRulesTest extends TestCase
     {
         // Still a throw: nothing "arrives late" here. Someone issued the same
         // administrative command twice, which is a mistake in the caller.
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'The ledger is already closed through 2026-01-01T00:00:00Z; a close must move forward.',
         );
@@ -96,7 +96,7 @@ final class LedgerPostingRulesTest extends TestCase
     #[Test]
     public function aCloseThatWouldMoveTheBoundaryBackwardsIsRefused(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
 
         LedgerPostingRules::assertCloseMovesForward(
             new AccountingPeriod('2025-11', Instant::of(1_764_547_200)),
@@ -116,7 +116,7 @@ final class LedgerPostingRulesTest extends TestCase
     #[TestWith(['-10.00'])]
     public function aFactThatMovesNothingOrLessIsRefused(string $amount): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             "The transaction's amount is GBP {$amount}, and it must be strictly positive: its type says which way "
             . 'the money runs.',
@@ -152,7 +152,7 @@ final class LedgerPostingRulesTest extends TestCase
     #[Test]
     public function assertPostsTransactionThrowsWhenTheEntryBelongsToAnotherTransaction(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('The journal entry does not belong to the transaction being recorded.');
 
         LedgerPostingRules::assertPostsTransaction($this->transaction(), $this->entry(
@@ -167,7 +167,7 @@ final class LedgerPostingRulesTest extends TestCase
     #[Test]
     public function assertPostsTransactionThrowsWhenTheTimestampDiffers(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('The journal entry timestamp does not match the transaction.');
 
         LedgerPostingRules::assertPostsTransaction($this->transaction(), $this->entry(
@@ -183,7 +183,7 @@ final class LedgerPostingRulesTest extends TestCase
     #[Test]
     public function assertPostsTransactionThrowsWhenALinePostsAnotherCurrency(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('The journal entry posts a currency other than the transaction currency.');
 
         // A multi-currency entry that balances independently per currency, so it is a
@@ -202,7 +202,7 @@ final class LedgerPostingRulesTest extends TestCase
     #[Test]
     public function assertPostsTransactionThrowsWhenTheDebitTotalDoesNotMatchTheAmount(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('The journal entry total does not match the transaction amount.');
 
         // Balances internally (50 = 50) but the transaction is only 42.00.
@@ -234,7 +234,7 @@ final class LedgerPostingRulesTest extends TestCase
     #[Test]
     public function assertPostsTransactionThrowsWhenTheEntryPostsLessThanTheAmount(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('The journal entry total does not match the transaction amount.');
 
         // Balances internally (21 = 21) but the transaction is 42.00.
@@ -270,7 +270,7 @@ final class LedgerPostingRulesTest extends TestCase
     #[Test]
     public function aFactWhoseSidesTotalMoreCannotBePostedAsItsAmountAlone(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('The journal entry total does not match the transaction amount.');
 
         // Balanced and for the right amount, but it drops the fee the fact says each
@@ -319,7 +319,7 @@ final class LedgerPostingRulesTest extends TestCase
             }
         };
 
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('The journal entry total does not match the transaction amount.');
 
         LedgerPostingRules::assertPostsTransaction($fact, $this->entry(JournalSource::fromTransaction($fact->id()), [
@@ -343,7 +343,7 @@ final class LedgerPostingRulesTest extends TestCase
     #[Test]
     public function assertBacksEventSourceThrowsForATransactionSource(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('Transaction-backed entries must be recorded through recordTransaction().');
 
         $source = JournalSource::fromTransaction(TransactionId::fromString('txn-1'));
@@ -357,7 +357,7 @@ final class LedgerPostingRulesTest extends TestCase
     #[Test]
     public function assertBacksEventSourceThrowsWhenTheEntryBelongsToAnotherSource(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('The journal entry does not belong to the supplied source.');
 
         LedgerPostingRules::assertBacksEventSource(
@@ -388,7 +388,7 @@ final class LedgerPostingRulesTest extends TestCase
     {
         $amount = Money::of('1.2345', new Currency('GBP', 826, 'Pound Sterling', 4));
 
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage(
             'The journal entry posts GBP 1.2345, which would not read back from storage as the same amount. '
             . 'Use the ISO currency at its standard number of decimals.',

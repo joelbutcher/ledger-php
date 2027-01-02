@@ -30,9 +30,9 @@ interface LedgerAggregateRoot extends AggregateRoot
      * Record a confirmed transaction fact and its balanced journal entry,
      * opening any not-yet-seen accounts first.
      *
-     * Throws `LogicException` when the entry does not post exactly this transaction
-     * (its source, timestamp, currency and per-side amount) or moves an amount that
-     * would not read back from storage, and {@see UnsupportedTransactionType} when its
+     * Throws `Psl\Exception\InvariantViolationException` when the entry does not post
+     * exactly this transaction (its source, timestamp, currency and per-side amount) or
+     * moves an amount that would not read back from storage, and {@see UnsupportedTransactionType} when its
      * type is not registered or its codec refuses it. These are broken wiring, not
      * outcomes to handle.
      *
@@ -68,8 +68,9 @@ interface LedgerAggregateRoot extends AggregateRoot
      * the reversal's own. While one reversal stands, no other is accepted, whatever its
      * source. Once that one is itself reversed, the entry can be reversed again.
      *
-     * Throws `LogicException` when `$original` moves other money than this ledger posted
-     * for its source or lacks the `reverses` it was posted with, or when `$source` is the original's own or a transaction's.
+     * Throws `Psl\Exception\InvariantViolationException` when `$original` moves other
+     * money than this ledger posted for its source or lacks the `reverses` it was posted
+     * with, or when `$source` is the original's own or a transaction's.
      *
      * @param JournalEntry $original the entry as it was posted; its date is not compared
      * @param JournalSource $source what the reversal posts, such as a cancellation
@@ -93,7 +94,7 @@ interface LedgerAggregateRoot extends AggregateRoot
      * dated before {@see AccountingPeriod::$closesAt}, whatever route it arrives
      * by, so the numbers the period was closed with stay reproducible.
      *
-     * @throws \LogicException when the close does not move the boundary forward. Deliberately
+     * @throws \Psl\Exception\InvariantViolationException when the close does not move the boundary forward. Deliberately
      * a throw and not a `Result`: nothing arrives late here, so a repeated close is a
      * mistake in the caller rather than an expected outcome.
      */

@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace JoelButcher\Ledger\Tests\Unit;
 
-use InvalidArgumentException;
 use JoelButcher\Ledger\Contracts\AccountReference;
 use JoelButcher\Ledger\Contracts\AccountType;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psl\Exception\InvariantViolationException;
 
 #[CoversClass(AccountReference::class)]
 final class AccountReferenceTest extends TestCase
@@ -26,7 +26,7 @@ final class AccountReferenceTest extends TestCase
     #[Test]
     public function itRejectsAnEmptyCode(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
 
         new AccountReference(AccountType::Asset, '');
     }
@@ -61,7 +61,7 @@ final class AccountReferenceTest extends TestCase
     #[Test]
     public function itRejectsACodeThatIsNotUtf8(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('An account code must be valid UTF-8, or it could not be stored.');
 
         new AccountReference(AccountType::Asset, "receivable:caf\xe9");

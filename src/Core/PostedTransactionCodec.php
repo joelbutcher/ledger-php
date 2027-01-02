@@ -10,7 +10,8 @@ use JoelButcher\Ledger\Contracts\TransactionCodec;
 use JoelButcher\Ledger\Contracts\TransactionId;
 use JoelButcher\Ledger\Contracts\TransactionType;
 use JoelButcher\Ledger\Core\Shared\PayloadValues;
-use LogicException;
+use Psl;
+use Psl\Exception\InvariantViolationException;
 use Psl\Type;
 
 /**
@@ -36,13 +37,14 @@ final readonly class PostedTransactionCodec implements TransactionCodec
      *     occurred_at: array{second: int, nano: int},
      * }
      *
-     * @throws LogicException when handed a fact it does not {@see supports()} (programmer error)
+     * @throws InvariantViolationException when handed a fact it does not {@see supports()} (programmer error)
      */
     public function encode(Transaction $transaction, string $wireName): array
     {
-        if (!$transaction instanceof PostedTransaction) {
-            throw new LogicException('PostedTransactionCodec stores only PostedTransaction facts.');
-        }
+        Psl\invariant(
+            $transaction instanceof PostedTransaction,
+            'PostedTransactionCodec stores only PostedTransaction facts.',
+        );
 
         return [
             'id' => $transaction->id->value,

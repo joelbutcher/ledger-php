@@ -7,9 +7,9 @@ namespace JoelButcher\Ledger\Testing\Scenario;
 use EventSauce\EventSourcing\AggregateRoot;
 use EventSauce\EventSourcing\AggregateRootId;
 use Generator;
-use LogicException;
 use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\AssertionFailedError;
+use Psl;
 use Psl\Iter;
 use Psl\Str;
 use Psl\Vec;
@@ -190,12 +190,11 @@ final class AggregateScenario
      */
     public function whenCreating(callable $creation): self
     {
-        if ($this->given !== []) {
-            throw new LogicException(
-                'A creating command has no prior stream, so given() cannot precede whenCreating(). '
-                . 'Use when() to run a command against a root rebuilt from prior events.',
-            );
-        }
+        Psl\invariant(
+            $this->given === [],
+            'A creating command has no prior stream, so given() cannot precede whenCreating(). '
+            . 'Use when() to run a command against a root rebuilt from prior events.',
+        );
 
         $this->refusal = null;
         $this->root = null;
@@ -251,7 +250,7 @@ final class AggregateScenario
      * only a finding if something was attempted, and `$released` starts empty, so a
      * scenario that forgot its `when()` would otherwise pass on a buffer nothing had the
      * chance to fill, reporting redelivery tolerance for a command that was never
-     * called. Without an interaction this throws a `LogicException` instead.
+     * called. Without an interaction this throws an `InvariantViolationException` instead.
      *
      * @return self<T>
      */
@@ -291,12 +290,12 @@ final class AggregateScenario
      * `throw` after a `recordThat()`.
      *
      * Pass `$expectedMessage` to check *which* guard fired whenever a root's refusals
-     * are told apart only by their message: a ledger's unbalanced, mismatched and
-     * duplicate postings are all `LogicException`.
+     * are told apart only by their message: every refusal a ledger makes through
+     * `Psl\invariant()` is an `InvariantViolationException`.
      * It matches on substring, as `expectExceptionMessage()` does, so a
      * distinguishing clause is enough:
      *
-     *     ->thenFailsWith(LogicException::class, 'has already been recorded')
+     *     ->thenFailsWith(InvariantViolationException::class, 'must move forward')
      *
      * Do not wrap the interaction in your own try/catch instead. That asserts inside
      * `when()`, where the wrapper's own failure is caught as the refusal and the
@@ -363,14 +362,13 @@ final class AggregateScenario
      */
     public function andState(callable $assertions): self
     {
-        if ($this->root === null) {
-            throw new LogicException(
-                $this->interactionRan
-                    ? 'The creating command refused, so it returned no root to assert state on. A static factory '
-                    . 'that throws never hands back its instance.'
-                    : 'An interaction must run before its state can be asserted — call when() first.',
-            );
-        }
+        Psl\invariant(
+            $this->root !== null,
+            $this->interactionRan
+                ? 'The creating command refused, so it returned no root to assert state on. A static factory '
+                . 'that throws never hands back its instance.'
+                : 'An interaction must run before its state can be asserted — call when() first.',
+        );
 
         $assertions($this->root);
 
@@ -397,18 +395,15 @@ final class AggregateScenario
      */
     public function andReleased(callable $assertions): self
     {
-        if (!$this->interactionRan) {
-            throw new LogicException(
-                'An interaction must run before its released events can be asserted — call when() first.',
-            );
-        }
-
-        if (!$this->bufferObservable) {
-            throw new LogicException(
-                'The creating command refused, so its released events are unreachable — the instance died '
-                . 'inside the factory. Assert the refusal with thenFailsWith() instead.',
-            );
-        }
+        Psl\invariant(
+            $this->interactionRan,
+            'An interaction must run before its released events can be asserted — call when() first.',
+        );
+        Psl\invariant(
+            $this->bufferObservable,
+            'The creating command refused, so its released events are unreachable — the instance died '
+            . 'inside the factory. Assert the refusal with thenFailsWith() instead.',
+        );
 
         $assertions($this->released);
 
@@ -433,12 +428,11 @@ final class AggregateScenario
      */
     public function thenState(callable $assertions): self
     {
-        if ($this->interactionRan) {
-            throw new LogicException(
-                'thenState() asserts the state given() rebuilds, before any interaction. '
-                . 'Use andState() to assert the state an interaction left behind.',
-            );
-        }
+        Psl\invariant(
+            !$this->interactionRan,
+            'thenState() asserts the state given() rebuilds, before any interaction. '
+            . 'Use andState() to assert the state an interaction left behind.',
+        );
 
         $assertions($this->reconstitute());
 
@@ -468,12 +462,11 @@ final class AggregateScenario
     {
         self::rejectAnEmptyExpectedMessage($expectedMessage);
 
-        if ($this->interactionRan) {
-            throw new LogicException(
-                'thenReplayFailsWith() asserts that given() cannot be replayed, so no interaction can have run. '
-                . 'A stream that refuses replay never produces a root to run one against.',
-            );
-        }
+        Psl\invariant(
+            !$this->interactionRan,
+            'thenReplayFailsWith() asserts that given() cannot be replayed, so no interaction can have run. '
+            . 'A stream that refuses replay never produces a root to run one against.',
+        );
 
         try {
             $this->reconstitute();
@@ -502,11 +495,8 @@ final class AggregateScenario
      */
     private static function rejectAnEmptyExpectedMessage(?string $expectedMessage): void
     {
-        if ($expectedMessage !== '') {
-            return;
-        }
-
-        throw new LogicException(
+        Psl\invariant(
+            $expectedMessage !== '',
             'An expected refusal message must not be empty: every message contains the empty string, '
             . 'so the assertion would pass vacuously. Pass null to assert the type alone.',
         );
@@ -514,22 +504,19 @@ final class AggregateScenario
 
     /**
      * An expectation about a buffer is meaningless until something has had the chance
-     * to fill it. This is a `LogicException` and not a failed assertion for the same
-     * reason `andState()` before an interaction is: the scenario is malformed, not the
+     * to fill it. This is an `InvariantViolationException` and not a failed assertion for
+     * the same reason `andState()` before an interaction is: the scenario is malformed, not the
      * subject wrong, and a test that asserts on an interaction it never ran is a bug in
      * the test rather than a finding about the root.
      */
     private function assertInteractionRan(string $assertion): void
     {
-        if ($this->interactionRan) {
-            return;
-        }
-
-        throw new LogicException(Str\format(
+        Psl\invariant(
+            $this->interactionRan,
             '%s asserts what an interaction left behind, but no interaction ran — call when() or '
             . 'whenCreating() first. Use thenState() to assert how given() folds with no interaction at all.',
             $assertion,
-        ));
+        );
     }
 
     /**

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace JoelButcher\Ledger\Contracts;
 
 use Brick\Money\Money;
-use InvalidArgumentException;
+use Psl;
 
 /**
  * One side of a double-entry posting: a positive {@see Money} amount debited or
@@ -20,9 +20,7 @@ final readonly class JournalLine
         public Money $amount,
         public JournalSide $side,
     ) {
-        if (!$amount->isPositive()) {
-            throw new InvalidArgumentException('A journal line amount must be strictly positive.');
-        }
+        Psl\invariant($amount->isPositive(), 'A journal line amount must be strictly positive.');
     }
 
     public static function debit(AccountReference $account, Money $amount): self

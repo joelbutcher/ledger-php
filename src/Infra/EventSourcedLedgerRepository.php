@@ -18,13 +18,13 @@ use EventSauce\EventSourcing\Snapshotting\Snapshot;
 use EventSauce\EventSourcing\Snapshotting\SnapshotRepository;
 use EventSauce\EventSourcing\UnableToReconstituteAggregateRoot;
 use Generator;
-use InvalidArgumentException;
 use JoelButcher\Ledger\Contracts\LedgerId;
 use JoelButcher\Ledger\Contracts\LedgerRepository;
 use JoelButcher\Ledger\Contracts\UnreadableLedgerSnapshot;
 use JoelButcher\Ledger\Core\EventIdentity;
 use JoelButcher\Ledger\Core\TransactionTypeRegistry;
-use LogicException;
+use Psl;
+use Psl\Exception\InvariantViolationException;
 use Psl\Type;
 use Throwable;
 
@@ -65,7 +65,7 @@ final readonly class EventSourcedLedgerRepository implements LedgerRepository
      * @param ?SnapshotRepository $snapshots where {@see storeSnapshot()} keeps snapshots, so that a long ledger
      *                                       loads without replaying all of it
      *
-     * @throws InvalidArgumentException when the inflector does not give every ledger class its ledger name
+     * @throws InvariantViolationException when the inflector does not give every ledger class its ledger name
      */
     public function __construct(
         private MessageRepository $messages,
@@ -104,13 +104,14 @@ final readonly class EventSourcedLedgerRepository implements LedgerRepository
      *
      * It stores nothing for a ledger without events.
      *
-     * @throws LogicException when this repository was built without a snapshot repository
+     * @throws InvariantViolationException when this repository was built without a snapshot repository
      */
     public function storeSnapshot(LedgerId $id): void
     {
-        if ($this->snapshots === null) {
-            throw new LogicException('Pass a snapshot repository to EventSourcedLedgerRepository to store snapshots.');
-        }
+        Psl\invariant(
+            $this->snapshots !== null,
+            'Pass a snapshot repository to EventSourcedLedgerRepository to store snapshots.',
+        );
 
         $snapshot = $this->ledgers->retrieve($id)->createSnapshot();
         $version = $snapshot->aggregateRootVersion();
@@ -184,19 +185,18 @@ final readonly class EventSourcedLedgerRepository implements LedgerRepository
     }
 
     /**
-     * @throws LogicException when the ledger was opened with another registry of transaction types than this
+     * @throws InvariantViolationException when the ledger was opened with another registry of transaction types than this
      *     repository has, because its transactions were not checked against the one that stores them
      */
     public function persist(object $aggregateRoot): void
     {
         // Asked before the events are released, so a refused ledger still holds them.
-        if ($aggregateRoot instanceof Ledger && !$aggregateRoot->checksAgainst($this->types)) {
-            throw new LogicException(
-                "Ledger {$aggregateRoot->aggregateRootId()->toString()} was opened with another registry of "
-                . 'transaction types than this repository. Load it from this repository, or pass the same registry '
-                . 'to Ledger::open().',
-            );
-        }
+        Psl\invariant(
+            !$aggregateRoot instanceof Ledger || $aggregateRoot->checksAgainst($this->types),
+            'Ledger %s was opened with another registry of transaction types than this repository. Load it from this '
+            . 'repository, or pass the same registry to Ledger::open().',
+            $aggregateRoot->aggregateRootId()->toString(),
+        );
 
         $this->persistEvents(
             $aggregateRoot->aggregateRootId(),

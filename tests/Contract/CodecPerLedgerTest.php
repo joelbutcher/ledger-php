@@ -27,6 +27,7 @@ use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psl\Exception\InvariantViolationException;
 
 /** The global registry stores `x_memo_transfer` through {@see MemoCodec}. These ledgers don't. */
 #[CoversClass(LedgerPayloadSerializer::class)]
@@ -97,7 +98,7 @@ final class CodecPerLedgerTest extends TestCase
         try {
             $ledgers->persist($ledger);
             self::fail('A ledger checked against another registry was saved.');
-        } catch (LogicException $refusal) {
+        } catch (InvariantViolationException $refusal) {
             self::assertSame(
                 'Ledger books-1 was opened with another registry of transaction types than this repository. Load it '
                 . 'from this repository, or pass the same registry to Ledger::open().',

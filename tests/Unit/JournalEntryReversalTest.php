@@ -13,11 +13,11 @@ use JoelButcher\Ledger\Contracts\JournalLine;
 use JoelButcher\Ledger\Contracts\JournalSide;
 use JoelButcher\Ledger\Contracts\JournalSource;
 use JoelButcher\Ledger\Contracts\TransactionId;
-use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psl\Collection\Vector;
+use Psl\Exception\InvariantViolationException;
 
 #[CoversClass(JournalEntry::class)]
 final class JournalEntryReversalTest extends TestCase
@@ -101,7 +101,7 @@ final class JournalEntryReversalTest extends TestCase
     #[Test]
     public function anEntryCannotBeItsOwnReversal(): void
     {
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
         $this->expectExceptionMessage('A reversing entry must carry its own source, not the source it reverses.');
 
         $this->sale()->reversedAs(JournalSource::fromEvent('sale-1.agreed'), Instant::of(1_750_000_500));

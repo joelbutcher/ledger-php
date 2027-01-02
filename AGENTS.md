@@ -149,6 +149,9 @@ registry from `TransactionTypeRegistry::empty()`.
 
 - `declare(strict_types=1);` everywhere, one import per line, value objects `final readonly` and validated in the
   constructor, `Psl` functions instead of raw array/string functions (mago lint enforces this). Docblocks explain *why*.
+- Guard with `Psl\invariant()`, not `if` and `throw`. Pass values as arguments (`'... "%s"', $value`), never inside the
+  message, which is a format string. Use `Psl\invariant_violation()` when the message can only be built after the check
+  failed. Throw an exception of the ledger's own only where a caller must tell the case apart.
 - Use fictional names only in code, tests, fixtures and docs (`acme`, `tenant_7`). Never use real companies or
   people.
 - Don't edit `CHANGELOG.md` by hand after the first release. A workflow copies it from GitHub release notes, which

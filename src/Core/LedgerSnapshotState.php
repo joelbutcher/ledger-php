@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace JoelButcher\Ledger\Core;
 
 use Brick\DateTime\Instant;
-use InvalidArgumentException;
 use JoelButcher\Ledger\Contracts\AccountType;
 use JoelButcher\Ledger\Contracts\UnreadableLedgerSnapshot;
 use JoelButcher\Ledger\Core\Shared\PayloadValues;
+use Psl;
 use Psl\Iter;
 use Psl\Type;
 use Throwable;
@@ -96,8 +96,8 @@ final readonly class LedgerSnapshotState
      */
     private static function part(array $data, string $name): mixed
     {
-        return Iter\contains_key($data, $name)
-            ? $data[$name]
-            : throw new InvalidArgumentException("It has no \"{$name}\".");
+        Psl\invariant(Iter\contains_key($data, $name), 'It has no "%s".', $name);
+
+        return $data[$name];
     }
 }

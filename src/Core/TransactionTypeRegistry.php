@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace JoelButcher\Ledger\Core;
 
-use InvalidArgumentException;
 use JoelButcher\Ledger\Contracts\Transaction;
 use JoelButcher\Ledger\Contracts\TransactionCodec;
 use JoelButcher\Ledger\Contracts\TransactionType;
 use JoelButcher\Ledger\Contracts\TransactionTypePackage;
 use JoelButcher\Ledger\Contracts\UnsupportedTransactionType;
+use Psl;
+use Psl\Exception\InvariantViolationException;
 use Psl\Iter;
 use Psl\Json;
 use Psl\Json\Exception\EncodeException;
@@ -103,7 +104,7 @@ final class TransactionTypeRegistry
     /**
      * Add a package's types, codec and retired types to {@see global()}.
      *
-     * @throws InvalidArgumentException when the package cannot be added (see {@see withPackage()}) (programmer error)
+     * @throws InvariantViolationException when the package cannot be added (see {@see withPackage()}) (programmer error)
      */
     public static function registerPackage(TransactionTypePackage $package): void
     {
@@ -113,7 +114,7 @@ final class TransactionTypeRegistry
     /**
      * Add your application's own types to {@see global()}, stored by `$codec`.
      *
-     * @throws InvalidArgumentException when a type cannot be added (see {@see withApplication()}) (programmer error)
+     * @throws InvariantViolationException when a type cannot be added (see {@see withApplication()}) (programmer error)
      */
     public static function registerApplication(TransactionCodec $codec, TransactionType ...$types): void
     {
@@ -131,7 +132,7 @@ final class TransactionTypeRegistry
     /**
      * A registry holding this one's names plus the package's.
      *
-     * @throws InvalidArgumentException on a malformed name, a name starting with {@see APPLICATION_PREFIX}, a
+     * @throws InvariantViolationException on a malformed name, a name starting with {@see APPLICATION_PREFIX}, a
      *     retired name, a name registered to another type, a type registered under another name, a type already
      *     registered with another codec, or a retired type whose name is already registered (programmer error)
      */
@@ -145,7 +146,7 @@ final class TransactionTypeRegistry
      * stored by `$codec`. Every wire name must start with
      * {@see APPLICATION_PREFIX}.
      *
-     * @throws InvalidArgumentException on a malformed name, a name without the prefix, a retired name, a name
+     * @throws InvariantViolationException on a malformed name, a name without the prefix, a retired name, a name
      *     registered to another type, a type registered under another name, or a type already registered with
      *     another codec (programmer error)
      */
@@ -344,7 +345,7 @@ final class TransactionTypeRegistry
      * @param array<TransactionType> $types
      * @param array<TransactionType> $retiring
      *
-     * @throws InvalidArgumentException
+     * @throws InvariantViolationException
      */
     private function adding(
         string $owner,
@@ -362,21 +363,23 @@ final class TransactionTypeRegistry
             $name = $type->wireName();
             $identity = self::identify($type);
 
-            if (!Regex\matches($name, self::NAME_PATTERN)) {
-                throw new InvalidArgumentException(
-                    "Retired wire name \"{$name}\" declared by {$owner} must be a lower_snake_case name.",
-                );
-            }
+            Psl\invariant(
+                Regex\matches($name, self::NAME_PATTERN),
+                'Retired wire name "%s" declared by %s must be a lower_snake_case name.',
+                $name,
+                $owner,
+            );
 
             // A package never owned an application name, so retiring one would only
             // take it away from every application.
-            if (Str\starts_with($name, self::APPLICATION_PREFIX)) {
-                throw new InvalidArgumentException(
-                    "Retired wire name \"{$name}\" declared by {$owner} must not start with \""
-                    . self::APPLICATION_PREFIX
-                    . '": that prefix belongs to applications, so no package can retire it.',
-                );
-            }
+            Psl\invariant(
+                !Str\starts_with($name, self::APPLICATION_PREFIX),
+                'Retired wire name "%s" declared by %s must not start with "%s": that prefix belongs to applications, '
+                . 'so no package can retire it.',
+                $name,
+                $owner,
+                self::APPLICATION_PREFIX,
+            );
 
             $holder = $byName[$name] ?? null;
 
@@ -388,10 +391,12 @@ final class TransactionTypeRegistry
             }
 
             if ($holder !== null) {
-                throw new InvalidArgumentException(
-                    "{$owner} retires the wire name \"{$name}\", but it is registered to "
-                    . self::identify($holder)
-                    . " by {$owners[$name]}.",
+                Psl\invariant_violation(
+                    '%s retires the wire name "%s", but it is registered to %s by %s.',
+                    $owner,
+                    $name,
+                    self::identify($holder),
+                    $owners[$name],
                 );
             }
 
@@ -409,28 +414,39 @@ final class TransactionTypeRegistry
             $name = $type->wireName();
             $identity = self::identify($type);
 
-            if (!Regex\matches($name, self::NAME_PATTERN)) {
-                throw new InvalidArgumentException(
-                    "Transaction type wire name \"{$name}\" for {$identity} must be a lower_snake_case name.",
-                );
-            }
+            Psl\invariant(
+                Regex\matches($name, self::NAME_PATTERN),
+                'Transaction type wire name "%s" for %s must be a lower_snake_case name.',
+                $name,
+                $identity,
+            );
 
-            if ($application !== Str\starts_with($name, self::APPLICATION_PREFIX)) {
-                throw new InvalidArgumentException(
-                    $application
-                        ? "Transaction type wire name \"{$name}\" for {$identity} must start with \""
-                        . self::APPLICATION_PREFIX
-                        . '": that prefix is what keeps application names apart from package names.'
-                        : "Transaction type wire name \"{$name}\" for {$identity} must not start with \""
-                        . self::APPLICATION_PREFIX
-                        . "\": that prefix is reserved for applications, so {$owner} must choose another.",
-                );
-            }
+            $prefixed = Str\starts_with($name, self::APPLICATION_PREFIX);
+
+            Psl\invariant(
+                $prefixed || !$application,
+                'Transaction type wire name "%s" for %s must start with "%s": that prefix is what keeps application '
+                . 'names apart from package names.',
+                $name,
+                $identity,
+                self::APPLICATION_PREFIX,
+            );
+            Psl\invariant(
+                $application || !$prefixed,
+                'Transaction type wire name "%s" for %s must not start with "%s": that prefix is reserved for '
+                . 'applications, so %s must choose another.',
+                $name,
+                $identity,
+                self::APPLICATION_PREFIX,
+                $owner,
+            );
 
             if (Iter\contains_key($retired, $name)) {
-                throw new InvalidArgumentException(
-                    "Transaction type wire name \"{$name}\" for {$identity} is retired by {$retired[$name]} and can "
-                    . 'never be registered again.',
+                Psl\invariant_violation(
+                    'Transaction type wire name "%s" for %s is retired by %s and can never be registered again.',
+                    $name,
+                    $identity,
+                    $retired[$name],
                 );
             }
 
@@ -439,12 +455,12 @@ final class TransactionTypeRegistry
             if ($registered !== null && self::identify($registered) === $identity) {
                 // Listing a type twice in one registration is a mistake in that list,
                 // even though registering it again in a later call is harmless.
-                if (Iter\contains($listed, $name)) {
-                    throw new InvalidArgumentException(
-                        "Transaction type {$identity} is listed more than once in the registration by {$owner}.",
-                    );
-                }
-
+                Psl\invariant(
+                    !Iter\contains($listed, $name),
+                    'Transaction type %s is listed more than once in the registration by %s.',
+                    $identity,
+                    $owner,
+                );
                 self::assertSameCodec($codecs[$name], $codec, $identity, $owners[$name], $owner);
 
                 $listed[] = $name;
@@ -453,10 +469,13 @@ final class TransactionTypeRegistry
             }
 
             if ($registered !== null) {
-                throw new InvalidArgumentException(
-                    "Transaction type wire name \"{$name}\" is claimed by both "
-                    . self::identify($registered)
-                    . " ({$owners[$name]}) and {$identity} ({$owner}).",
+                Psl\invariant_violation(
+                    'Transaction type wire name "%s" is claimed by both %s (%s) and %s (%s).',
+                    $name,
+                    self::identify($registered),
+                    $owners[$name],
+                    $identity,
+                    $owner,
                 );
             }
 
@@ -479,7 +498,7 @@ final class TransactionTypeRegistry
      *
      * @param string $identity see {@see identify()}
      *
-     * @throws InvalidArgumentException when the codecs are of different classes
+     * @throws InvariantViolationException when the codecs are of different classes
      */
     private static function assertSameCodec(
         TransactionCodec $registered,
@@ -488,32 +507,33 @@ final class TransactionTypeRegistry
         string $registeredBy,
         string $owner,
     ): void {
-        if ($registered::class !== $incoming::class) {
-            throw new InvalidArgumentException(
-                "Transaction type {$identity} is already stored by "
-                . $registered::class
-                . " (registered by {$registeredBy}), so {$owner} cannot register it with "
-                . $incoming::class
-                . '.',
-            );
-        }
+        Psl\invariant(
+            $registered::class === $incoming::class,
+            'Transaction type %s is already stored by %s (registered by %s), so %s cannot register it with %s.',
+            $identity,
+            $registered::class,
+            $registeredBy,
+            $owner,
+            $incoming::class,
+        );
     }
 
     /**
      * @param array<non-empty-string, TransactionType> $byName
      * @param string                                   $identity see {@see identify()}
      *
-     * @throws InvalidArgumentException when the type already holds another name
+     * @throws InvariantViolationException when the type already holds another name
      */
     private static function assertTypeIsUnnamed(array $byName, string $identity, string $name): void
     {
         foreach ($byName as $registeredName => $registeredType) {
-            if (self::identify($registeredType) === $identity) {
-                throw new InvalidArgumentException(
-                    "Transaction type {$identity} is registered more than once, under \"{$registeredName}\" and "
-                    . "\"{$name}\".",
-                );
-            }
+            Psl\invariant(
+                self::identify($registeredType) !== $identity,
+                'Transaction type %s is registered more than once, under "%s" and "%s".',
+                $identity,
+                $registeredName,
+                $name,
+            );
         }
     }
 

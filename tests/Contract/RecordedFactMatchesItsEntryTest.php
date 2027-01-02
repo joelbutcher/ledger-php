@@ -19,11 +19,11 @@ use JoelButcher\Ledger\Tests\Contract\Fixtures\AdjustableTransaction;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\AdjustableType;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\Books;
 use JoelButcher\Ledger\Tests\Contract\Fixtures\JsonRoundTripMessageRepository;
-use LogicException;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psl\Collection\Vector;
+use Psl\Exception\InvariantViolationException;
 
 #[CoversNothing]
 final class RecordedFactMatchesItsEntryTest extends TestCase
@@ -67,7 +67,7 @@ final class RecordedFactMatchesItsEntryTest extends TestCase
     {
         $fact = new AdjustableTransaction(Books::gbp('-10.00'));
 
-        $this->expectException(LogicException::class);
+        $this->expectException(InvariantViolationException::class);
 
         Ledger::open(LedgerId::fromString('books-1'))->recordTransaction($fact, self::entryFor($fact))->expect('open');
     }
