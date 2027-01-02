@@ -11,7 +11,30 @@ upgrade note. From `v1.0.0` the package follows
 Each release's notes are written once, in its GitHub release, and added here automatically when the
 release is published.
 
-## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.10.0...HEAD)
+## [Unreleased](https://github.com/joelbutcher/ledger-php/compare/v0.11.0...HEAD)
+
+## [v0.11.0](https://github.com/joelbutcher/ledger-php/compare/v0.10.0...v0.11.0) - 2027-01-02
+
+Refusals that used to throw a plain `InvalidArgumentException` or `LogicException` now throw Psl's `InvariantViolationException`. **This can break code that catches them by class.**
+
+### Changed
+
+- **Breaking:** every guard that threw a plain `InvalidArgumentException` or `LogicException` now uses `Psl\invariant()`, and throws `Psl\Exception\InvariantViolationException`. That class is a `RuntimeException`; the old ones were not. Every message is unchanged.
+- The ledger's own exceptions, such as `SourceAlreadyPosted`, `EntryAlreadyReversed`, `UnbalancedJournalEntry` and `UnsupportedTransactionType`, are thrown as before.
+
+### Upgrade note
+
+- Replace `catch (InvalidArgumentException)` or `catch (LogicException)` around a ledger call, or around a ledger value such as `AccountReference`, `JournalSource` or `Provenance`, with `catch (InvariantViolationException)`. To catch every refusal, catch `InvariantViolationException|LogicException`.
+- **If you retry on `RuntimeException`, exclude `InvariantViolationException`.** The same call fails the same way every time.
+- In tests, change the class you pass to `thenFailsWith()` or `expectException()`.
+
+No stored format changes.
+
+### What's Changed
+
+* Guard with Psl\\invariant instead of if and throw by @joelbutcher in https://github.com/joelbutcher/ledger-php/pull/44
+
+**Full Changelog**: https://github.com/joelbutcher/ledger-php/compare/v0.10.0...v0.11.0
 
 ## [v0.10.0](https://github.com/joelbutcher/ledger-php/compare/v0.9.0...v0.10.0) - 2026-12-31
 
